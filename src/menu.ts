@@ -1,5 +1,5 @@
-import { W, H, rect, text, textBlock, panel } from './gfx';
-import { Scene, settings, save, setScene } from './app';
+import { W, H, rect, text, textBlock, panel, wrap } from './gfx';
+import { Scene, settings, save, setScene, isTouch } from './app';
 import { sfx } from './audio';
 import { fx } from './fx';
 import { drawArena, pedestal, PED_BLUE, PED_RED } from './arena';
@@ -21,7 +21,7 @@ export class HomeScene implements Scene {
 
   enter() {
     fx.clear();
-    this.f = [makeFighter(settings.p1Seed), makeFighter(settings.p2Seed)];
+    this.f = [0, 1].map((i) => this.make(i));
     const bw = 150, bx = (W - bw) / 2;
     this.btns = [
       new Btn(bx, 86, bw, 22, 'SOLO VS CPU', () => startMatch('solo'), '#00d5ff'),
@@ -29,7 +29,24 @@ export class HomeScene implements Scene {
       new Btn(bx, 142, bw, 22, 'SETTINGS', () => setScene(new SettingsScene()), '#9b5cff'),
       new Btn(0, 0, 44, 14, 'REROLL', () => this.reroll(0), '#ffe600'),
       new Btn(0, 0, 44, 14, 'REROLL', () => this.reroll(1), '#ffe600'),
+      new Btn(0, 0, 44, 14, '', () => this.cycleGender(0), '#ff8fcf'),
+      new Btn(0, 0, 44, 14, '', () => this.cycleGender(1), '#ff8fcf'),
     ];
+  }
+
+  private make(i: number) {
+    return makeFighter(i === 0 ? settings.p1Seed : settings.p2Seed, { gender: i === 0 ? settings.p1Gender : settings.p2Gender });
+  }
+
+  private cycleGender(i: number) {
+    const key = i === 0 ? 'p1Gender' : 'p2Gender';
+    const order = ['any', 'f', 'm'] as const;
+    settings[key] = order[(order.indexOf(settings[key]) + 1) % 3];
+    save();
+    this.f[i] = this.make(i);
+    this.flexUntil[i] = performance.now() + 1000;
+    fx.smoke(this.px(i), H - 100, 10);
+    sfx.tone(300, 0.2, 'square', 0.1, 0, 600);
   }
 
   private reroll(i: number) {
@@ -37,7 +54,7 @@ export class HomeScene implements Scene {
     if (i === 0) settings.p1Seed = seed;
     else settings.p2Seed = seed;
     save();
-    this.f[i] = makeFighter(seed);
+    this.f[i] = this.make(i);
     this.flexUntil[i] = performance.now() + 1200;
     fx.smoke(this.px(i), H - 100, 14);
     fx.confetti(this.px(i), H - 110, 30);
@@ -54,6 +71,13 @@ export class HomeScene implements Scene {
     this.btns[3].x = this.px(0) - 22;
     this.btns[4].x = this.px(1) - 22;
     this.btns[3].y = this.btns[4].y = top + 18;
+    const lab = { any: 'RANDOM', f: 'FEMALE', m: 'MALE' };
+    for (let i = 0; i < 2; i++) {
+      const b = this.btns[5 + i];
+      b.x = this.px(i) - 22;
+      b.y = top + 36;
+      b.label = lab[i === 0 ? settings.p1Gender : settings.p2Gender];
+    }
   }
 
   draw(now: number) {
@@ -72,8 +96,7 @@ export class HomeScene implements Scene {
       text(`P${i + 1}`, this.px(i), ly - 10, { color: i === 0 ? '#00d5ff' : '#ff2e88', align: 'center', outline: '#140a1c' });
       text(this.f[i].nick, this.px(i), ly, { color: '#ffffff', align: 'center', outline: '#140a1c' });
     }
-    this.btns[3].draw(now);
-    this.btns[4].draw(now);
+    for (let k = 3; k < 7; k++) this.btns[k].draw(now);
     text('V0.1', W - 3, H - 9, { color: '#3b2a66', align: 'right' });
   }
 
@@ -156,21 +179,28 @@ export class HowToScene implements Scene {
     text('HOW TO PLAY', W / 2, 18, { color: 'chrome', scale: 2, align: 'center', outline: '#140a1c' });
     const first = Math.ceil(settings.bestOf / 2);
     const lines = [
-      'EVERY ROUND IS A RANDOM CHALLENGE.',
-      'YOU GET ONE TAP. HIT THE EXACT MOMENT THE INDICATOR LINES UP WITH THE TARGET.',
-      'CLOSEST IN MILLISECONDS WINS THE ROUND.',
-      'TAP DURING THE 3-2-1 COUNTDOWN = FALSE START. YOU LOSE THE ROUND.',
-      this.mode === 'duo'
-        ? 'TAKE TURNS ON THIS DEVICE. SAME CHALLENGE, SAME SPEED. SCORES STAY HIDDEN UNTIL YOU BOTH TAP.'
-        : 'BEAT THE CPU ATHLETE. THEY ARE CHEATING ON THEIR DIET, NOT ON THE GAME.',
-      `FIRST TO ${first} ROUND WINS TAKES THE MATCH.`,
-      'KEYBOARD? SPACEBAR WORKS TOO.',
+      'ONE TAP PER ROUND.',
+      'TAP THE MOMENT IT HITS THE TARGET.',
+      'CLOSEST IN MILLISECONDS WINS.',
+      'TAP DURING 3-2-1 AND YOU LOSE THE ROUND.',
+      this.mode === 'duo' ? 'TAKE TURNS. SAME CHALLENGE, SAME SPEED.' : 'BEAT THE CPU ATHLETE.',
+      `FIRST TO ${first} WINS!`,
     ];
-    let y = 42;
-    for (const l of lines) {
-      text('>', 16, y, { color: '#ff2e88' });
-      y += textBlock(l, 24, y, W - 44, { color: '#ffffff' }, 9) + 5;
-    }
+    // Big text when it fits (most phones), smaller on short screens.
+    const bottom = H - 80;
+    const layout = (sc: number, dry: boolean) => {
+      let y = 44;
+      const lh = 9 * sc, gap = 4 * sc;
+      for (const l of lines) {
+        if (!dry) text('>', 14, y, { color: '#ff2e88', scale: sc });
+        const h = dry ? wrap(l, W - 30 - 8 * sc, sc).length * lh : textBlock(l, 22 + 4 * (sc - 1), y, W - 30 - 8 * sc, { color: '#ffffff', scale: sc }, lh);
+        y += h + gap;
+      }
+      return y;
+    };
+    const sc = layout(2, true) <= bottom ? 2 : 1;
+    layout(sc, false);
+    if (!isTouch()) text('SPACEBAR WORKS TOO', W / 2, bottom - 4, { color: '#8a7fa6', align: 'center' });
     for (const b of this.btns) b.draw(now);
   }
   tap(x: number, y: number, _t: number, key: boolean) {

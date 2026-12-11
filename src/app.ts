@@ -23,6 +23,8 @@ export interface Settings {
   vibrate: boolean;
   p1Seed: number;
   p2Seed: number;
+  p1Gender: 'any' | 'f' | 'm';
+  p2Gender: 'any' | 'f' | 'm';
 }
 
 const KEY = 'deadon.settings.v1';
@@ -39,6 +41,8 @@ const defaults: Settings = {
   vibrate: true,
   p1Seed: randSeed(),
   p2Seed: randSeed(),
+  p1Gender: 'any',
+  p2Gender: 'any',
 };
 
 function load(): Settings {

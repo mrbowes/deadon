@@ -53,13 +53,13 @@ export class GameScene implements Scene {
   btns: Btn[] = [];
 
   constructor(public mode: 'solo' | 'duo', ai?: AIProfile) {
-    const p1 = makeFighter(settings.p1Seed);
+    const p1 = makeFighter(settings.p1Seed, { gender: settings.p1Gender });
     let p2: Fighter;
     let opp: AIProfile | null = null;
     if (mode === 'solo') {
       opp = ai ?? pickAI(settings.ai);
       p2 = makeFighter(hashStr(opp.nick), { nick: opp.nick, name: opp.name, look: opp.look });
-    } else p2 = makeFighter(settings.p2Seed);
+    } else p2 = makeFighter(settings.p2Seed, { gender: settings.p2Gender });
     this.slots = [
       { f: p1, ai: null, tag: mode === 'solo' ? 'YOU' : 'P1', wins: 0, total: 0, ped: PED_BLUE, color: '#00d5ff', grad: 'ice' },
       { f: p2, ai: opp, tag: mode === 'solo' ? 'CPU' : 'P2', wins: 0, total: 0, ped: PED_RED, color: '#ff2e88', grad: 'neon' },
@@ -367,7 +367,6 @@ export class GameScene implements Scene {
         }
         text(s.f.nick, W / 2, 104, { color: s.grad, scale: 2, align: 'center', outline: '#140a1c' });
         if (e > 450 && blink) text('TAP WHEN READY', W / 2, 126, { color: '#ffffff', align: 'center', outline: '#140a1c' });
-        text('TAP DURING 3-2-1 = FALSE START', W / 2, 140, { color: '#8a7fa6', align: 'center', outline: '#140a1c' });
         const pt = H - 58;
         pedestal(W / 2, pt, 64, s.ped);
         drawFighter(s.f, this.bob(now, 0) ? 'flex' : 'flex2', W / 2, pt, 2);

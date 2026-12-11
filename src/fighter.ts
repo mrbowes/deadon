@@ -49,8 +49,11 @@ export interface Look {
   mouth: 'grin' | 'snarl' | 'yell';
 }
 
-export function randomLook(r: RNG): Look {
-  const female = r() < 0.32;
+export type Gender = 'any' | 'f' | 'm';
+
+export function randomLook(r: RNG, gender: Gender = 'any'): Look {
+  const roll = r() < 0.4; // always consume one roll so a seed keeps its other traits
+  const female = gender === 'any' ? roll : gender === 'f';
   const hair = pick<HairStyle>(r, female ? ['rocker', 'ponytail', 'perm', 'mohawk', 'rocker', 'ponytail'] : ['flattop', 'mullet', 'mohawk', 'bald', 'rocker', 'perm', 'mullet', 'flattop']);
   const hairColor = hair === 'mohawk' && r() < 0.6 ? pick(r, PUNK) : pick(r, HAIRC);
   const top: Top = female ? (r() < 0.55 ? 'bra' : 'singlet') : pick<Top>(r, ['none', 'none', 'none', 'tank', 'singlet']);
@@ -94,9 +97,9 @@ export interface Fighter {
   sprites: Record<Pose, HTMLCanvasElement>;
 }
 
-export function makeFighter(seed: number, over?: { nick?: string; name?: string; look?: Partial<Look> }): Fighter {
+export function makeFighter(seed: number, over?: { nick?: string; name?: string; look?: Partial<Look>; gender?: Gender }): Fighter {
   const r = mulberry32(seed);
-  const look = { ...randomLook(r), ...(over?.look ?? {}) };
+  const look = { ...randomLook(r, over?.gender), ...(over?.look ?? {}) };
   const nick = over?.nick ?? pick(r, NICKS);
   const name = over?.name ?? `${pick(r, look.female ? FF : MF)} ${pick(r, LAST)}`;
   const sprites = {} as Record<Pose, HTMLCanvasElement>;

@@ -102,9 +102,19 @@ class Sfx {
     } catch { /* ignore */ }
   }
 
-  /** Pause the silent element when hidden so the phone doesn't show a media player. */
+  /** Silence everything while the page is hidden (backgrounded, screen locked, app switched). */
   suspendForBackground() {
     this.silentEl?.pause();
+    if (this.musicTimer !== null) { clearInterval(this.musicTimer); this.musicTimer = null; }
+    if (this.ctx && this.ctx.state === 'running') this.ctx.suspend().catch(() => {});
+    try { speechSynthesis.cancel(); } catch { /* ignore */ }
+  }
+
+  /** Back in the foreground: resume audio (iOS may still need the next tap). */
+  resumeFromBackground() {
+    if (!this.ctx) return;
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+    this.syncMusic();
   }
 
   get state(): string {
@@ -248,7 +258,7 @@ class Sfx {
   }
   /** Start/stop the sequencer to match intent + settings + context state. */
   syncMusic() {
-    const run = this.wantMusic && !!this.ctx && this.ctx.state === 'running' && settings.music && settings.sound;
+    const run = this.wantMusic && !!this.ctx && this.ctx.state === 'running' && settings.music && settings.sound && document.visibilityState === 'visible';
     if (run && this.musicTimer === null) {
       this.nextNote = this.ctx!.currentTime + 0.1;
       this.step = 0;

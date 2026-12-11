@@ -21,9 +21,13 @@ async function keepAwake() {
   }
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') keepAwake();
-  else sfx.suspendForBackground();
+  if (document.visibilityState === 'visible') {
+    keepAwake();
+    sfx.resumeFromBackground();
+  } else sfx.suspendForBackground();
 });
+window.addEventListener('pagehide', () => sfx.suspendForBackground());
+window.addEventListener('blur', () => { if (document.visibilityState === 'hidden') sfx.suspendForBackground(); });
 
 // ---------- input: precise timestamps ----------
 function eventTime(e: Event) {

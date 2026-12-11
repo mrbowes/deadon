@@ -27,8 +27,8 @@ export const ROSTER: AIProfile[][] = [
     { nick: 'LIL PROTEIN', name: 'TIMMY SHAKES', level: 0, sd: 90, bias: -30, choke: 0.1, chokeSign: -1, foul: 0.05, taunt: 'I HAD SIX SHAKES FOR BREAKFAST!', look: { female: false, bulk: 0.15, facial: 'none' } },
   ],
   [
-    { nick: 'RAWHIDE', name: 'RANDY RAWLINS', level: 1, sd: 45, bias: 12, choke: 0.06, chokeSign: 0, foul: 0.02, taunt: 'YEEHAW, MEAT BRAIN!', look: { female: false, hair: 'mullet', facial: 'horseshoe' } },
-    { nick: 'THE ACCOUNTANT', name: 'GARY LEDGERS', level: 1, sd: 38, bias: 0, choke: 0.04, chokeSign: 0, foul: 0.01, taunt: 'I HAVE AUDITED YOUR REFLEXES.', look: { female: false, hair: 'bald', shades: '#b8c0d0', top: 'tank', topColor: '#ffffff' } },
+    { nick: 'RAWHIDE', name: 'RANDY RAWLINS', level: 1, sd: 62, bias: 15, choke: 0.09, chokeSign: 0, foul: 0.02, taunt: 'YEEHAW, MEAT BRAIN!', look: { female: false, hair: 'mullet', facial: 'horseshoe' } },
+    { nick: 'THE ACCOUNTANT', name: 'GARY LEDGERS', level: 1, sd: 55, bias: 8, choke: 0.07, chokeSign: 0, foul: 0.01, taunt: 'I HAVE AUDITED YOUR REFLEXES.', look: { female: false, hair: 'bald', shades: '#b8c0d0', top: 'tank', topColor: '#ffffff' } },
   ],
   [
     { nick: 'SLEDGE', name: 'BRICK HAMMERSTEIN', level: 2, sd: 24, bias: 5, choke: 0.06, chokeSign: 0, foul: 0.01, taunt: 'SLEDGE SMASH. SLEDGE TAP.', look: { female: false, bulk: 1, hair: 'flattop', top: 'none' } },
