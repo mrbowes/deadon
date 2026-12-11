@@ -30,6 +30,14 @@ class Sfx {
 
   /** Call from every user gesture. Safe to call repeatedly. */
   unlock() {
+    // iPhone: ask for "playback" audio so the silent switch doesn't mute the game (Safari 17+).
+    // Must happen before the AudioContext exists; changing it later can interrupt the context.
+    if (!this.ctx) {
+      try {
+        const nav = navigator as unknown as { audioSession?: { type: string } };
+        if (nav.audioSession) nav.audioSession.type = 'playback';
+      } catch { /* ignore */ }
+    }
     if (!this.ctx) {
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AC) return;
@@ -54,13 +62,9 @@ class Sfx {
         const x = (i * 2) / n - 1;
         this.dist[i] = ((3 + k) * x * 20 * (Math.PI / 180)) / (Math.PI + k * Math.abs(x));
       }
+      c.addEventListener('statechange', () => this.syncMusic());
     }
     const c = this.ctx;
-    // iPhone: ask for "playback" audio so the silent switch doesn't mute the game (Safari 17+).
-    try {
-      const nav = navigator as unknown as { audioSession?: { type: string } };
-      if (nav.audioSession) nav.audioSession.type = 'playback';
-    } catch { /* ignore */ }
     // Older iPhones: a looping silent <audio> element switches the page into
     // media-playback mode, which also bypasses the silent switch.
     if (!this.silentEl) {
@@ -218,18 +222,34 @@ class Sfx {
   }
 
   // ---------- menu music: tiny 80s sequencer ----------
+  private wantMusic = false;
+
+  /** Request menu music. It begins as soon as the phone actually lets audio play. */
   startMusic() {
-    if (!this.ctx || !settings.music || !settings.sound || this.musicTimer !== null) return;
-    this.nextNote = this.ctx.currentTime + 0.1;
-    this.step = 0;
-    this.musicTimer = window.setInterval(() => this.schedule(), 25);
+    this.wantMusic = true;
+    this.syncMusic();
   }
   stopMusic() {
-    if (this.musicTimer !== null) clearInterval(this.musicTimer);
-    this.musicTimer = null;
+    this.wantMusic = false;
+    this.syncMusic();
+  }
+  /** Start/stop the sequencer to match intent + settings + context state. */
+  syncMusic() {
+    const run = this.wantMusic && !!this.ctx && this.ctx.state === 'running' && settings.music && settings.sound;
+    if (run && this.musicTimer === null) {
+      this.nextNote = this.ctx!.currentTime + 0.1;
+      this.step = 0;
+      this.musicTimer = window.setInterval(() => this.schedule(), 25);
+    } else if (!run && this.musicTimer !== null) {
+      clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
   }
   private schedule() {
     const c = this.ctx!;
+    if (c.state !== 'running') return this.syncMusic();
+    // If the clock jumped (phone paused/resumed audio), re-anchor instead of bursting or stalling.
+    if (this.nextNote < c.currentTime - 0.25 || this.nextNote > c.currentTime + 1) this.nextNote = c.currentTime + 0.05;
     const spb = 60 / 138 / 2; // eighth notes
     const roots = [82.4, 82.4, 65.4, 73.4]; // E E C D
     while (this.nextNote < c.currentTime + 0.15) {

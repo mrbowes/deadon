@@ -49,7 +49,7 @@ export class HomeScene implements Scene {
   }
 
   update() {
-    if (sfx.ctx) sfx.startMusic();
+    sfx.startMusic(); // idempotent; waits until audio is unlocked
     const top = H - 66;
     this.btns[3].x = this.px(0) - 22;
     this.btns[4].x = this.px(1) - 22;
@@ -107,8 +107,8 @@ export class SettingsScene implements Scene {
       [`MATCH: BEST OF ${settings.bestOf}`, () => (settings.bestOf = settings.bestOf === 3 ? 5 : settings.bestOf === 5 ? 7 : 3)],
       [`HOW-TO PROMPT: ${onOff(settings.howTo)}`, () => (settings.howTo = !settings.howTo)],
       [`CHALLENGE TIPS: ${onOff(settings.tips)}`, () => (settings.tips = !settings.tips)],
-      [`SOUND: ${onOff(settings.sound)}`, () => { settings.sound = !settings.sound; if (!settings.sound) sfx.stopMusic(); }],
-      [`MUSIC: ${onOff(settings.music)}`, () => { settings.music = !settings.music; if (settings.music) sfx.startMusic(); else sfx.stopMusic(); }],
+      [`SOUND: ${onOff(settings.sound)}`, () => { settings.sound = !settings.sound; sfx.syncMusic(); }],
+      [`MUSIC: ${onOff(settings.music)}`, () => { settings.music = !settings.music; sfx.syncMusic(); }],
       [`ANNOUNCER: ${onOff(settings.announcer)}`, () => { settings.announcer = !settings.announcer; if (settings.announcer) sfx.announce('Dead on!'); }],
       [`VIBRATION: ${onOff(settings.vibrate)}`, () => { settings.vibrate = !settings.vibrate; }],
       ['TEST SOUND', () => { sfx.unlock(); setTimeout(() => sfx.sting(), 60); }, '#6dff3a'],

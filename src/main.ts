@@ -99,4 +99,4 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 import * as app from './app';
 import { CHALLENGES } from './challenges';
 import { makeFighter, drawFighter } from './fighter';
-(window as unknown as Record<string, unknown>).__deadon = { app, CHALLENGES, makeFighter, drawFighter, fx, ctx };
+(window as unknown as Record<string, unknown>).__deadon = { app, CHALLENGES, makeFighter, drawFighter, fx, ctx, sfx };
