@@ -1,0 +1,556 @@
+import { W, H, rect, text, textBlock, panel, disc } from './gfx';
+import { Scene, settings, setScene, vibrate } from './app';
+import { sfx } from './audio';
+import { fx } from './fx';
+import { drawArena, pedestal, PED_BLUE, PED_RED } from './arena';
+import { Fighter, makeFighter, drawFighter, Pose } from './fighter';
+import { ChallengeBag, ChallengeDef, ChallengeInst, nearestError } from './challenges';
+import { AIProfile, Result, aiPlay, pickAI, score, tier, errLabel } from './ai';
+import { mulberry32, randSeed, hashStr } from './rng';
+import { Btn, tapButtons } from './ui';
+import { HomeScene } from './menu';
+
+type Phase = 'vs' | 'ready' | 'tip' | 'count' | 'play' | 'locked' | 'reveal' | 'celebrate';
+
+interface Slot {
+  f: Fighter;
+  ai: AIProfile | null;
+  tag: string;
+  wins: number;
+  total: number;
+  ped: [string, string];
+  color: string;
+  grad: string;
+}
+
+const STEP = 650; // countdown step
+const TIP_MS = 2000;
+const QUIPS = [
+  'ABSOLUTELY DEAD ON!', 'PURE, UNFILTERED BEEF.', 'THE CROWD GOES MILD... NO, WILD!', 'PROTEIN SHAKES FOR EVERYONE!',
+  'MILLISECONDS OF GLORY!', 'FLEX ON THEM. FLEX ON THEM ALL.', 'THAT WAS LEGALLY A MASSACRE.', 'SOMEBODY GET THIS ATHLETE A SPRAY TAN.',
+];
+const GORE_QUIPS = ['CLEANUP ON AISLE EVERYWHERE.', "THEY'LL BE FINDING PIECES FOR WEEKS.", 'SOMEBODY CALL A MOP.', 'THE FRONT ROW ASKED FOR A REFUND.'];
+
+export class GameScene implements Scene {
+  phase: Phase = 'vs';
+  t0 = 0;
+  slots: Slot[];
+  bag = new ChallengeBag();
+  def!: ChallengeDef;
+  inst!: ChallengeInst;
+  round = 0;
+  turn = 0;
+  results: (Result | null)[] = [null, null];
+  tapT = 0;
+  playStart = 0;
+  lastBeep = -1;
+  roundWinner = -1;
+  matchWinner = -1;
+  flags = new Set<string>();
+  firstTo: number;
+  quip = '';
+  lastFw = 0;
+  btns: Btn[] = [];
+
+  constructor(public mode: 'solo' | 'duo', ai?: AIProfile) {
+    const p1 = makeFighter(settings.p1Seed);
+    let p2: Fighter;
+    let opp: AIProfile | null = null;
+    if (mode === 'solo') {
+      opp = ai ?? pickAI(settings.ai);
+      p2 = makeFighter(hashStr(opp.nick), { nick: opp.nick, name: opp.name, look: opp.look });
+    } else p2 = makeFighter(settings.p2Seed);
+    this.slots = [
+      { f: p1, ai: null, tag: mode === 'solo' ? 'YOU' : 'P1', wins: 0, total: 0, ped: PED_BLUE, color: '#00d5ff', grad: 'ice' },
+      { f: p2, ai: opp, tag: mode === 'solo' ? 'CPU' : 'P2', wins: 0, total: 0, ped: PED_RED, color: '#ff2e88', grad: 'neon' },
+    ];
+    this.firstTo = Math.ceil(settings.bestOf / 2);
+    this.btns = [
+      new Btn(14, 0, 90, 22, 'REMATCH', () => setScene(new GameScene(this.mode, this.slots[1].ai ?? undefined)), '#6dff3a'),
+      new Btn(W - 104, 0, 90, 22, 'MENU', () => setScene(new HomeScene()), '#00d5ff'),
+    ];
+    this.btns.forEach((b) => (b.visible = false));
+  }
+
+  enter(now: number) {
+    sfx.stopMusic();
+    fx.clear();
+    this.set('vs', now);
+    sfx.crowd(2.5, 0.2);
+    sfx.announce(`${this.slots[0].f.nick}. Versus. ${this.slots[1].f.nick}!`);
+  }
+
+  private set(p: Phase, now: number) {
+    this.phase = p;
+    this.t0 = now;
+    this.flags.clear();
+    if (p === 'count') this.lastBeep = -1;
+  }
+  private once(k: string) {
+    if (this.flags.has(k)) return false;
+    this.flags.add(k);
+    return true;
+  }
+
+  private startRound(now: number) {
+    this.round++;
+    this.def = this.bag.next();
+    this.inst = this.def.create(mulberry32(randSeed()));
+    this.turn = 0;
+    this.results = [null, null];
+    this.set('ready', now);
+  }
+
+  private cur() {
+    return this.slots[this.turn];
+  }
+  private pedX(i: number) {
+    return Math.round(i === 0 ? W * 0.27 : W * 0.73);
+  }
+  private pedTop() {
+    return H - 66;
+  }
+
+  // ---------------- update ----------------
+  update(_dt: number, now: number) {
+    const e = now - this.t0;
+    switch (this.phase) {
+      case 'tip':
+        if (e >= TIP_MS) this.set('count', now);
+        break;
+      case 'count': {
+        const n = Math.floor(e / STEP);
+        if (n !== this.lastBeep && n < 3) {
+          this.lastBeep = n;
+          sfx.beep();
+        }
+        if (e >= STEP * 3) {
+          this.playStart = this.t0 + STEP * 3;
+          this.set('play', now);
+          sfx.go();
+        }
+        break;
+      }
+      case 'play':
+        if (now - this.playStart > this.inst.duration) this.record({ kind: 'miss', err: 0 }, now);
+        break;
+      case 'locked':
+        if (e >= 1250) this.afterTurn(now);
+        break;
+      case 'reveal':
+        this.revealUpdate(e);
+        break;
+      case 'celebrate':
+        this.celebrateUpdate(e, now);
+        break;
+    }
+  }
+
+  private record(r: Result, now: number) {
+    this.results[this.turn] = r;
+    if (r.kind === 'foul') {
+      sfx.buzzer();
+      fx.hit(5, 0.6, '#ff0000');
+      vibrate([60, 40, 60]);
+    } else if (r.kind === 'miss') {
+      sfx.buzzer();
+    } else sfx.locked();
+    this.set('locked', now);
+  }
+
+  private afterTurn(now: number) {
+    if (this.mode === 'duo' && this.turn === 0) {
+      this.turn = 1;
+      this.set('ready', now);
+      return;
+    }
+    if (this.mode === 'solo') this.results[1] = aiPlay(this.slots[1].ai!);
+    this.resolve();
+    this.set('reveal', now);
+  }
+
+  private resolve() {
+    const s0 = score(this.results[0]!);
+    const s1 = score(this.results[1]!);
+    this.roundWinner = s0 < s1 ? 0 : s1 < s0 ? 1 : -1;
+    this.slots[0].total += s0;
+    this.slots[1].total += s1;
+    if (this.roundWinner >= 0) this.slots[this.roundWinner].wins++;
+    const [a, b] = this.slots;
+    if (a.wins >= this.firstTo) this.matchWinner = 0;
+    else if (b.wins >= this.firstTo) this.matchWinner = 1;
+    else if (this.round >= settings.bestOf * 2) {
+      this.matchWinner = a.wins !== b.wins ? (a.wins > b.wins ? 0 : 1) : a.total <= b.total ? 0 : 1;
+    }
+  }
+
+  private revealUpdate(e: number) {
+    if (e >= 250 && this.once('a')) sfx.reveal();
+    if (e >= 1050 && this.once('b')) sfx.reveal();
+    if (e >= 1850 && this.once('v')) {
+      const w = this.roundWinner;
+      if (w >= 0) {
+        const wx = this.pedX(w), top = this.pedTop();
+        fx.confetti(wx, top - 50, 90, 0.32);
+        fx.sparks(wx, top - 40, 30);
+        fx.pop('+1', wx, top - 92, 'gold', 2);
+        fx.hit(3);
+        sfx.sting();
+        sfx.crowd(2, 0.25);
+        vibrate(40);
+        sfx.announce(tier(this.results[w]!).word.replace(/!/g, ''));
+        if (settings.overkill) {
+          fx.gore(this.pedX(1 - w), top - 40, 40);
+          sfx.splat();
+        }
+      } else {
+        sfx.wahwah();
+        sfx.announce('Draw!');
+      }
+    }
+  }
+
+  private celebrateUpdate(e: number, now: number) {
+    const w = this.matchWinner, L = 1 - w;
+    const lx = this.pedX(L), top = this.pedTop();
+    if (e >= 700 && this.once('boom')) {
+      sfx.boom();
+      vibrate([120, 60, 220]);
+      if (settings.overkill) {
+        fx.hit(10, 1, '#ff0000');
+        fx.gore(lx, top - 30, 900);
+        fx.debris(lx, top - 30, 'bone', 7);
+        fx.debris(lx, top - 30, 'eye', 2);
+        fx.edgeSplatter(30);
+        sfx.splat();
+        fx.pop('FLEXECUTED!', W / 2, H * 0.4, 'fire', 2, 1600);
+      } else {
+        fx.hit(8, 1, '#ffffff');
+        fx.fingers(lx, top - 30, 30);
+        fx.confetti(lx, top - 30, 160, 0.45);
+        fx.smoke(lx, top - 30, 28);
+        fx.pop('POOF!', lx, top - 80, 'chrome', 2, 1400);
+      }
+    }
+    if (settings.overkill) {
+      if (e >= 1000 && this.once('w1')) fx.edgeSplatter(30);
+      if (e >= 1500 && this.once('w2')) { fx.edgeSplatter(30); sfx.splat(); }
+      if (e >= 2300 && this.once('w3')) fx.edgeSplatter(25);
+    }
+    if (e >= 1100 && this.once('big')) {
+      fx.hit(4, 0.5, '#ffffff');
+      fx.sparks(W * (w === 0 ? 0.36 : 0.64), top - 60, 50, '#ffe600');
+      sfx.riff();
+      sfx.announce(`${this.slots[w].f.nick} wins!`);
+    }
+    if (e >= 1000 && now - this.lastFw > (e < 6000 ? 380 : 1100)) {
+      this.lastFw = now;
+      fx.firework(20 + Math.random() * (W - 40), 30 + Math.random() * H * 0.3);
+      if (Math.random() < 0.6) sfx.firework();
+    }
+    if (e > 900 && Math.random() < (e < 5000 ? 0.9 : 0.3)) fx.rain(2);
+    if (e >= 2600) this.btns.forEach((b) => (b.visible = true));
+    if (L >= 0 && e > 1500 && Math.random() < 0.03) fx.smoke(lx, top - 6, 1);
+  }
+
+  // ---------------- input ----------------
+  tap(x: number, y: number, t: number, key: boolean) {
+    const now = performance.now();
+    const e = now - this.t0;
+    switch (this.phase) {
+      case 'vs':
+        if (e > 500) this.startRound(now);
+        break;
+      case 'ready':
+        if (e > 450) {
+          if (settings.tips) this.set('tip', now);
+          else this.set('count', now);
+        }
+        break;
+      case 'count':
+        this.tapT = 0;
+        this.record({ kind: 'foul', err: 0 }, now);
+        break;
+      case 'play': {
+        const tt = t - this.playStart;
+        sfx.tap();
+        vibrate(20);
+        if (tt < 0) {
+          this.record({ kind: 'foul', err: 0 }, now);
+          break;
+        }
+        this.tapT = tt;
+        const err = nearestError(this.inst, tt);
+        this.record(Number.isFinite(err) ? { kind: 'hit', err } : { kind: 'miss', err: 0 }, now);
+        break;
+      }
+      case 'reveal':
+        if (e < 1850) this.t0 = now - 1850;
+        else if (e > 2300) {
+          if (this.matchWinner >= 0) {
+            this.btns.forEach((b) => (b.visible = false));
+            const pool = settings.overkill && Math.random() < 0.6 ? GORE_QUIPS : QUIPS;
+            this.quip = pool[Math.floor(Math.random() * pool.length)];
+            fx.clear();
+            this.set('celebrate', now);
+          } else this.startRound(now);
+        }
+        break;
+      case 'celebrate':
+        if (!key) tapButtons(this.btns, x, y, now);
+        else if (e > 2600) this.btns[0].onTap();
+        break;
+    }
+  }
+
+  // ---------------- drawing ----------------
+  private hud(now: number) {
+    rect(0, 0, W, 20, '#0b0221');
+    rect(0, 20, W, 1, '#ff2e88');
+    for (let i = 0; i < 2; i++) {
+      const s = this.slots[i];
+      const active = (this.phase === 'play' || this.phase === 'ready' || this.phase === 'tip' || this.phase === 'count') && this.turn === i;
+      const blink = active && Math.floor(now / 250) % 2 === 0;
+      const label = s.f.nick.length > 11 ? s.f.nick : `${s.tag} ${s.f.nick}`;
+      text(label, i === 0 ? 4 : W - 4, 3, { color: blink ? '#ffffff' : s.color, align: i === 0 ? 'left' : 'right' });
+      for (let k = 0; k < this.firstTo; k++) {
+        const x = i === 0 ? 7 + k * 8 : W - 7 - k * 8;
+        disc(x, 14, 2.5, '#140a1c');
+        disc(x, 14, 2, k < s.wins ? '#ffe600' : '#3b2a66');
+      }
+    }
+    text(`RD ${this.round}`, W / 2, 11, { color: '#8a7fa6', align: 'center' });
+  }
+
+  private bob(now: number, i: number) {
+    return Math.floor(now / 420 + i) % 2;
+  }
+
+  draw(now: number) {
+    const e = now - this.t0;
+    const blink = Math.floor(now / 300) % 2 === 0;
+    switch (this.phase) {
+      case 'vs': {
+        drawArena(now, { spots: 0.12, dim: 0.3 });
+        rect(0, 14, W, 156, 'rgba(7,1,15,0.55)');
+        const [a, b] = this.slots;
+        text("TONIGHT'S MAIN EVENT", W / 2, 22, { color: '#ffe600', align: 'center', outline: '#140a1c' });
+        text(a.f.nick, W / 2, 36, { color: 'ice', scale: 2, align: 'center', outline: '#140a1c' });
+        text(a.f.name, W / 2, 53, { color: '#8ad8ff', align: 'center', outline: '#140a1c' });
+        const vs = 1 + (Math.floor(now / 120) % 2);
+        text('VS', W / 2, 66, { color: 'fire', scale: 4, align: 'center', outline: '#140a1c', outlineW: vs });
+        text(b.f.nick, W / 2, 100, { color: 'neon', scale: 2, align: 'center', outline: '#140a1c' });
+        text(b.f.name, W / 2, 117, { color: '#ff8fcf', align: 'center', outline: '#140a1c' });
+        if (b.ai) textBlock(`"${b.ai.taunt}"`, W / 2, 130, 200, { color: '#ffffff', align: 'center', outline: '#140a1c' }, 9);
+        text(`FIRST TO ${this.firstTo} WINS`, W / 2, 156, { color: '#6dff3a', align: 'center', outline: '#140a1c' });
+        const pt = H - 56;
+        pedestal(W * 0.25, pt, 60, a.ped);
+        pedestal(W * 0.75, pt, 60, b.ped);
+        drawFighter(a.f, this.bob(now, 0) ? 'flex' : 'idle', W * 0.25, pt, 2);
+        drawFighter(b.f, this.bob(now, 1) ? 'flex2' : 'idle', W * 0.75, pt, 2);
+        if (e > 500 && blink) text('TAP TO FIGHT!', W / 2, H - 22, { color: '#ffffff', scale: 2, align: 'center', outline: '#140a1c' });
+        break;
+      }
+      case 'ready': {
+        drawArena(now, { dim: 0.55 });
+        this.hud(now);
+        const s = this.cur();
+        text(`ROUND ${this.round}`, W / 2, 30, { color: 'chrome', scale: 3, align: 'center', outline: '#140a1c' });
+        if (this.mode === 'duo' && this.turn === 1) {
+          text('PASS THE DEVICE TO', W / 2, 62, { color: '#ffe600', align: 'center', outline: '#140a1c' });
+          text('PLAYER 2', W / 2, 74, { color: 'neon', scale: 3, align: 'center', outline: '#140a1c' });
+        } else if (this.mode === 'duo') {
+          text('YOU ARE UP', W / 2, 62, { color: '#ffe600', align: 'center', outline: '#140a1c' });
+          text('PLAYER 1', W / 2, 74, { color: 'ice', scale: 3, align: 'center', outline: '#140a1c' });
+        } else {
+          text('YOUR TURN', W / 2, 70, { color: '#ffe600', scale: 2, align: 'center', outline: '#140a1c' });
+        }
+        text(s.f.nick, W / 2, 104, { color: s.grad, scale: 2, align: 'center', outline: '#140a1c' });
+        if (e > 450 && blink) text('TAP WHEN READY', W / 2, 126, { color: '#ffffff', align: 'center', outline: '#140a1c' });
+        text('TAP DURING 3-2-1 = FALSE START', W / 2, 140, { color: '#8a7fa6', align: 'center', outline: '#140a1c' });
+        const pt = H - 58;
+        pedestal(W / 2, pt, 64, s.ped);
+        drawFighter(s.f, this.bob(now, 0) ? 'flex' : 'flex2', W / 2, pt, 2);
+        break;
+      }
+      case 'tip': {
+        drawArena(now, { dim: 0.65 });
+        this.hud(now);
+        text(this.def.name, W / 2, 30, { color: 'chrome', scale: 2, align: 'center', outline: '#140a1c' });
+        textBlock(this.def.tip, W / 2, 50, 196, { color: '#ffe600', align: 'center', outline: '#140a1c' }, 10);
+        this.inst.draw(0);
+        const k = Math.min(1, e / TIP_MS);
+        rect(20, H - 22, W - 40, 4, '#140a1c');
+        rect(21, H - 21, (W - 42) * (1 - k), 2, '#ff2e88');
+        text('GET READY...', W / 2, H - 36, { color: '#ffffff', align: 'center' });
+        break;
+      }
+      case 'count': {
+        drawArena(now, { dim: 0.75 });
+        this.hud(now);
+        const n = 3 - Math.floor(e / STEP);
+        const k = (e % STEP) / STEP;
+        const sc = k < 0.15 ? 12 : 10;
+        text(String(Math.max(1, n)), W / 2, H / 2 - 40 - (sc - 10) * 3, { color: 'fire', scale: sc, align: 'center', outline: '#140a1c', outlineW: 2 });
+        text(this.def.name, W / 2, 40, { color: '#8a7fa6', align: 'center' });
+        text("DON'T TAP YET!", W / 2, H / 2 + 50, { color: '#ff3b1f', scale: 2, align: 'center', outline: '#140a1c' });
+        break;
+      }
+      case 'play': {
+        drawArena(now, { dim: 0.72, spots: 0.05 });
+        this.hud(now);
+        text(this.def.name, W / 2, 28, { color: '#8a7fa6', align: 'center' });
+        this.inst.draw(now - this.playStart);
+        if (e < 380) text('GO!', W / 2, 42, { color: 'fire', scale: 5, align: 'center', outline: '#140a1c', outlineW: 2 });
+        if (blink) text('TAP ANYWHERE!', W / 2, H - 22, { color: '#ffffff', align: 'center' });
+        break;
+      }
+      case 'locked': {
+        drawArena(now, { dim: 0.72, spots: 0 });
+        this.hud(now);
+        const r = this.results[this.turn]!;
+        if (r.kind === 'foul') {
+          text('FALSE', W / 2, H / 2 - 50, { color: 'fire', scale: 5, align: 'center', outline: '#140a1c', outlineW: 2 });
+          text('START!', W / 2, H / 2 - 10, { color: 'fire', scale: 5, align: 'center', outline: '#140a1c', outlineW: 2 });
+          text('YOU JUMPED THE GUN, MEATHEAD', W / 2, H / 2 + 36, { color: '#ffffff', align: 'center' });
+        } else if (r.kind === 'miss') {
+          text('TOO SLOW!', W / 2, H / 2 - 20, { color: 'fire', scale: 4, align: 'center', outline: '#140a1c', outlineW: 2 });
+          text('DID YOU FALL ASLEEP?', W / 2, H / 2 + 20, { color: '#ffffff', align: 'center' });
+        } else {
+          if (this.mode === 'solo') this.inst.draw(this.tapT, true);
+          const y = this.mode === 'solo' ? 32 : H / 2 - 20;
+          text('LOCKED IN!', W / 2, y, { color: 'chrome', scale: 3, align: 'center', outline: '#140a1c', outlineW: 2 });
+          if (this.mode === 'duo') text('SCORE HIDDEN UNTIL BOTH PLAY', W / 2, y + 32, { color: '#8a7fa6', align: 'center' });
+        }
+        break;
+      }
+      case 'reveal':
+        this.drawReveal(now, e);
+        break;
+      case 'celebrate':
+        this.drawCelebrate(now, e);
+        break;
+    }
+  }
+
+  private drawReveal(now: number, e: number) {
+    drawArena(now, { spots: 0.1, dim: 0.5 });
+    rect(0, 0, W, 32, '#0b0221');
+    rect(0, 32, W, 1, '#ff2e88');
+    text(`ROUND ${this.round}`, W / 2, 4, { color: 'chrome', scale: 2, align: 'center', outline: '#140a1c' });
+    text(this.def.name, W / 2, 22, { color: '#8a7fa6', align: 'center' });
+    const shown = [e >= 250, e >= 1050];
+    for (let i = 0; i < 2; i++) {
+      const s = this.slots[i];
+      const r = this.results[i]!;
+      const x = i === 0 ? 4 : W / 2 + 2;
+      const w = W / 2 - 6;
+      const y = 38;
+      const win = e >= 1850 && this.roundWinner === i;
+      panel(x, y, w, 70, win ? '#2a1040' : '#140a24', win && Math.floor(now / 150) % 2 ? '#ffe600' : s.color);
+      text(s.f.nick.length > 15 ? s.tag : s.f.nick, x + w / 2, y + 5, { color: s.color, align: 'center' });
+      if (!shown[i]) {
+        text('???', x + w / 2, y + 20, { color: '#3b2a66', scale: 3, align: 'center' });
+        continue;
+      }
+      const rolling = e < (i === 0 ? 650 : 1450) && r.kind === 'hit';
+      const lab = errLabel(r);
+      const num = rolling ? String(Math.floor(Math.random() * 999)) : lab.num;
+      text(num, x + w / 2, y + 18, { color: rolling ? '#8a7fa6' : '#ffffff', scale: num.length > 4 ? 2 : 3, align: 'center', outline: '#140a1c' });
+      if (!rolling) {
+        text(lab.sub, x + w / 2, y + 43, { color: '#c9b8ff', align: 'center' });
+        const tr = tier(r);
+        text(tr.word, x + w / 2, y + 55, { color: tr.color, align: 'center', outline: '#140a1c' });
+      }
+    }
+    // error bar
+    const by = 116, bx0 = 14, bx1 = W - 14, range = 200;
+    rect(bx0 - 1, by - 1, bx1 - bx0 + 2, 9, '#140a1c');
+    rect(bx0, by, bx1 - bx0, 7, '#3b2a66');
+    rect(W / 2 - 1, by - 3, 2, 13, '#ff2e88');
+    for (const ms of [-150, -100, -50, 50, 100, 150]) rect(W / 2 + ((bx1 - bx0) / 2) * (ms / range), by + 2, 1, 3, '#6b5a99');
+    text('EARLY', bx0, by + 11, { color: '#6b5a99' });
+    text('LATE', bx1, by + 11, { color: '#6b5a99', align: 'right' });
+    text('0', W / 2, by + 11, { color: '#ff2e88', align: 'center' });
+    for (let i = 0; i < 2; i++) {
+      if (!(i === 0 ? e >= 650 : e >= 1450)) continue;
+      const r = this.results[i]!;
+      const v = r.kind === 'hit' ? Math.max(-range, Math.min(range, r.err)) : r.kind === 'foul' ? -range : range;
+      const mx = Math.round(W / 2 + ((bx1 - bx0) / 2) * (v / range));
+      const s = this.slots[i];
+      if (i === 0) {
+        rect(mx - 2, by - 6, 5, 2, s.color); rect(mx - 1, by - 4, 3, 2, s.color); rect(mx, by - 2, 1, 2, s.color);
+      } else {
+        rect(mx - 2, by + 11, 5, 2, s.color); rect(mx - 1, by + 9, 3, 2, s.color); rect(mx, by + 7, 1, 2, s.color);
+      }
+      rect(mx, by, 1, 7, '#ffffff');
+    }
+    // verdict
+    if (e >= 1850) {
+      const w = this.roundWinner;
+      if (w >= 0) {
+        const s = this.slots[w];
+        text(s.f.nick, W / 2, 140, { color: s.grad, scale: 2, align: 'center', outline: '#140a1c' });
+        text('TAKES THE ROUND!', W / 2, 158, { color: 'fire', align: 'center', outline: '#140a1c' });
+      } else {
+        text('DRAW!', W / 2, 140, { color: 'fire', scale: 3, align: 'center', outline: '#140a1c' });
+        text('NOBODY SCORES', W / 2, 164, { color: '#ffffff', align: 'center' });
+      }
+      const [a, b] = this.slots;
+      text(`${a.wins} - ${b.wins}`, W / 2, 176, { color: 'gold', scale: 2, align: 'center', outline: '#140a1c' });
+    }
+    const top = this.pedTop();
+    const fs = H >= 430 ? 2 : 1;
+    for (let i = 0; i < 2; i++) {
+      const s = this.slots[i];
+      pedestal(this.pedX(i), top, fs === 2 ? 60 : 46, s.ped);
+      let pose: Pose = 'idle';
+      if (e >= 1850 && this.roundWinner >= 0) pose = this.roundWinner === i ? (this.bob(now, i) ? 'flex' : 'flex2') : 'hurt';
+      const jit = pose === 'hurt' && e < 2300 ? (Math.floor(now / 40) % 2 ? 1 : -1) : 0;
+      drawFighter(s.f, pose, this.pedX(i) + jit, top, fs);
+      text(s.f.nick, this.pedX(i), top - 62 * fs - 8, { color: s.color, align: 'center', outline: '#140a1c' });
+    }
+    if (e > 2300 && Math.floor(now / 300) % 2) {
+      text(this.matchWinner >= 0 ? 'TAP FOR GLORY!' : 'TAP TO CONTINUE', W / 2, H - 16, { color: '#ffffff', align: 'center', outline: '#140a1c' });
+    }
+  }
+
+  private drawCelebrate(now: number, e: number) {
+    drawArena(now, { spots: 0.16 });
+    const w = this.matchWinner, L = 1 - w;
+    const top = this.pedTop();
+    const ws = this.slots[w], ls = this.slots[L];
+    const big = e >= 1100;
+    const wx = big ? Math.round(W * (w === 0 ? 0.36 : 0.64)) : this.pedX(w);
+    // loser
+    pedestal(this.pedX(L), top, 46, ls.ped);
+    if (e < 700) {
+      const jit = e > 300 ? (Math.floor(now / 35) % 2 ? 1 : -1) : 0;
+      drawFighter(ls.f, e > 300 ? 'hurt' : 'idle', this.pedX(L) + jit, top);
+    } else {
+      drawFighter(ls.f, 'idle', this.pedX(L), top, 1, 54); // only the boots survive
+    }
+    if (big) rect(0, 18, W, 108, 'rgba(7,1,15,0.55)');
+    // winner
+    pedestal(wx, top, big ? 64 : 46, ws.ped);
+    const pose: Pose = e < 700 ? 'idle' : Math.floor(now / 420) % 2 ? 'flex' : 'flex2';
+    drawFighter(ws.f, pose, wx, top, big ? 2 : 1);
+  }
+
+  drawTop(now: number) {
+    if (this.phase !== 'celebrate') return;
+    const e = now - this.t0;
+    const w = this.matchWinner;
+    const ws = this.slots[w];
+    if (e >= 1100) {
+      const bounce = Math.round(Math.abs(Math.sin(now / 180)) * 4);
+      text(ws.f.nick, W / 2, 26 - bounce, { color: 'chrome', scale: ws.f.nick.length > 9 ? 2 : 3, align: 'center', outline: '#140a1c', outlineW: 2 });
+      text('WINS!', W / 2, 54, { color: 'fire', scale: 4, align: 'center', outline: '#140a1c', outlineW: 2 });
+      textBlock(this.quip, W / 2, 90, 200, { color: '#ffffff', align: 'center', outline: '#140a1c' }, 9);
+      const [a, b] = this.slots;
+      text(`${a.wins} - ${b.wins}`, W / 2, 112, { color: 'gold', scale: 2, align: 'center', outline: '#140a1c' });
+    }
+    for (const b of this.btns) b.y = H - 34;
+    if (e >= 2600) this.btns.forEach((b) => b.draw(now));
+  }
+}

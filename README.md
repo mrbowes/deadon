@@ -1,0 +1,62 @@
+# DEAD ON
+
+**The split-second smashdown.** A retro 80s arcade precision-tap game. Jacked athletes face off on joust pedestals: one tap per round, closest to the target in milliseconds wins.
+
+Play: https://mrbowes.github.io/deadon/ (portrait, phone-first; Space bar works on desktop)
+
+## Gameplay
+- **Solo vs CPU** (8 CPU athletes across Easy / Normal / Hard / Brutal) or **2 players** taking turns on one device
+- Each round is a random challenge. You get **one tap**. Your score is how many ms early or late you tapped.
+- Tapping during the 3-2-1 countdown is a **false start**: you lose the round.
+- In 2-player mode both players get the identical challenge (same seed), and scores stay hidden until both have tapped.
+- Best of 3 / 5 / 7. Ratings: DEAD ON!! (0ms), LEGENDARY (<10), BEEFCAKE (<30), PUMPED, SWEATY, DOUGHY, WET NOODLE.
+
+### Challenges
+| Name | What to do |
+|---|---|
+| Spin Cycle | Blade spins (accelerating) – tap on the skull |
+| Whiplash | Spinner that reverses direction once |
+| The Sweep | One pass across a bar |
+| Ping Pong Pain | Bounces back and forth, faster each pass |
+| Ghost Bar | Indicator vanishes before the target |
+| Ring of Doom | Shrinking ring must match the target circle |
+| Blind Clock | Tap at an exact time; the clock goes dark after 1s |
+| Power Surge | Power meter rises and falls past a line |
+| Drop Zone | Dumbbell drops (with gravity) through a catch line |
+| Joust Swing | Pugil stick pendulum smacks an opponent's head |
+| Max Flex | Only one pump hits MAX – tap at that peak |
+
+### Settings
+Overkill mode (loser explodes into cartoon gore that splatters the screen), CPU level, match length, how-to prompt, challenge tips, sound, music, announcer (browser speech), vibration (Android only).
+
+## Tech
+- Vite + TypeScript, plain HTML canvas, no runtime dependencies
+- Renders at 216px wide (height follows the phone's aspect ratio), scaled up with crisp pixels
+- All art is procedural: fighters are generated from a seed (`src/fighter.ts`), with automatic muscle shading
+- All audio is synthesized with WebAudio (`src/audio.ts`), so there are no asset files
+- Tap timing uses the pointer event's high-resolution timestamp, not the frame time
+- Installable to the home screen (manifest + network-first service worker), keeps the screen awake during play
+
+```bash
+npm install
+npm run dev      # http://localhost:5173/deadon/
+npm run build    # outputs dist/
+```
+
+Pushing to `main` deploys to GitHub Pages via `.github/workflows/deploy.yml`.
+
+## Code map
+| File | Purpose |
+|---|---|
+| `src/main.ts` | Boot, input (precise timestamps), render loop, wake lock |
+| `src/game.ts` | Match flow: VS → ready → tip → 3-2-1 → play → reveal → celebrate |
+| `src/challenges.ts` | The 11 challenge types (deterministic per seed) |
+| `src/ai.ts` | CPU roster, scoring, rating tiers |
+| `src/fighter.ts` | Procedural pixel athletes + name generator |
+| `src/fx.ts` | Particles, confetti, fireworks, foam fingers, gore + drips |
+| `src/arena.ts` | Arena backdrop, crowd, spotlights, pedestals |
+| `src/menu.ts` | Home, settings, how-to screens |
+| `src/gfx.ts`, `src/font.ts` | Pixel primitives and 5×7 bitmap font |
+
+## Future ideas
+Customizable outfits · leaderboard · online matches

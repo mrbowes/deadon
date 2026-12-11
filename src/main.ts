@@ -1,0 +1,100 @@
+import { resize, ctx, W, H, toGame, text, rect } from './gfx';
+import { setScene, getScene, isTouch } from './app';
+import { sfx } from './audio';
+import { fx } from './fx';
+import { HomeScene } from './menu';
+
+resize();
+window.addEventListener('resize', resize);
+
+// ---------- keep the screen on during play ----------
+let wakeLock: { release(): Promise<void>; addEventListener(t: string, f: () => void): void } | null = null;
+async function keepAwake() {
+  try {
+    const nav = navigator as unknown as { wakeLock?: { request(t: string): Promise<typeof wakeLock> } };
+    if (nav.wakeLock && !wakeLock) {
+      wakeLock = await nav.wakeLock.request('screen');
+      wakeLock?.addEventListener('release', () => (wakeLock = null));
+    }
+  } catch {
+    /* not allowed */
+  }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') keepAwake();
+});
+
+// ---------- input: precise timestamps ----------
+function eventTime(e: Event) {
+  const n = performance.now();
+  const ts = e.timeStamp;
+  return ts > 0 && Math.abs(n - ts) < 1000 ? ts : n;
+}
+const unlock = () => {
+  sfx.unlock();
+  keepAwake();
+};
+window.addEventListener(
+  'pointerdown',
+  (e) => {
+    e.preventDefault();
+    unlock();
+    const p = toGame(e.clientX, e.clientY);
+    getScene()?.tap(p.x, p.y, eventTime(e), false);
+  },
+  { passive: false },
+);
+// iOS only counts touchend/pointerup as a user gesture for audio
+window.addEventListener('pointerup', unlock);
+window.addEventListener('touchend', unlock);
+window.addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  if (e.code === 'Space' || e.code === 'Enter') {
+    e.preventDefault();
+    unlock();
+    getScene()?.tap(-999, -999, eventTime(e), true);
+  }
+});
+for (const ev of ['touchstart', 'touchmove', 'gesturestart', 'dblclick', 'contextmenu'])
+  window.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+
+// ---------- loop ----------
+let last = performance.now();
+function frame(now: number) {
+  const dt = Math.min(50, now - last);
+  last = now;
+  const s = getScene();
+  fx.ensure();
+  s?.update(dt, now);
+  fx.update(dt);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#07010f';
+  ctx.fillRect(0, 0, W, H);
+  const o = fx.offset();
+  ctx.setTransform(1, 0, 0, 1, o.x, o.y);
+  s?.draw(now);
+  fx.draw();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  fx.drawOverlay();
+  s?.drawTop?.(now);
+  if (isTouch() && window.innerWidth > window.innerHeight) {
+    rect(0, 0, W, H, '#07010f');
+    text('ROTATE', W / 2, H / 2 - 30, { color: 'chrome', scale: 3, align: 'center' });
+    text('YOUR PHONE', W / 2, H / 2, { color: 'chrome', scale: 3, align: 'center' });
+    text('PORTRAIT ONLY, CHAMP', W / 2, H / 2 + 34, { color: '#ffe600', align: 'center' });
+  }
+  requestAnimationFrame(frame);
+}
+
+setScene(new HomeScene());
+requestAnimationFrame(frame);
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {});
+}
+
+// Debug handle for automated testing (harmless in production).
+import * as app from './app';
+import { CHALLENGES } from './challenges';
+import { makeFighter, drawFighter } from './fighter';
+(window as unknown as Record<string, unknown>).__deadon = { app, CHALLENGES, makeFighter, drawFighter, fx, ctx };

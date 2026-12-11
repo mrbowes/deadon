@@ -1,0 +1,24 @@
+{
+  "name": "deadon",
+  "version": "0.1.0",
+  "description": "DEAD ON - precision tap arcade game",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mrbowes/deadon.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mrbowes/deadon/issues"
+  },
+  "homepage": "https://github.com/mrbowes/deadon#readme",
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  },
+  "private": true,
+  "type": "module"
+}
