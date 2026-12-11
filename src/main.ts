@@ -90,6 +90,7 @@ function frame(now: number) {
 
 setScene(new HomeScene());
 requestAnimationFrame(frame);
+sfx.tryAutoplay(); // works only where the browser allows sound before a tap
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {});

@@ -28,43 +28,56 @@ class Sfx {
     return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
   }
 
-  /** Call from every user gesture. Safe to call repeatedly. */
-  unlock() {
+  /** Create the AudioContext (iOS audio session is set first). Returns false if unsupported. */
+  private ensureCtx(): boolean {
+    if (this.ctx) return true;
     // iPhone: ask for "playback" audio so the silent switch doesn't mute the game (Safari 17+).
     // Must happen before the AudioContext exists; changing it later can interrupt the context.
-    if (!this.ctx) {
-      try {
-        const nav = navigator as unknown as { audioSession?: { type: string } };
-        if (nav.audioSession) nav.audioSession.type = 'playback';
-      } catch { /* ignore */ }
+    try {
+      const nav = navigator as unknown as { audioSession?: { type: string } };
+      if (nav.audioSession) nav.audioSession.type = 'playback';
+    } catch { /* ignore */ }
+    const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return false;
+    const c = new AC();
+    this.ctx = c;
+    this.master = c.createGain();
+    this.master.gain.value = 0.8;
+    this.master.connect(c.destination);
+    this.sfx = c.createGain();
+    this.sfx.connect(this.master);
+    this.mus = c.createGain();
+    this.mus.gain.value = 0.32;
+    this.mus.connect(this.master);
+    const len = c.sampleRate * 2;
+    this.noiseBuf = c.createBuffer(1, len, c.sampleRate);
+    const d = this.noiseBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const n = 1024;
+    this.dist = new Float32Array(n);
+    const k = 60;
+    for (let i = 0; i < n; i++) {
+      const x = (i * 2) / n - 1;
+      this.dist[i] = ((3 + k) * x * 20 * (Math.PI / 180)) / (Math.PI + k * Math.abs(x));
     }
-    if (!this.ctx) {
-      const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (!AC) return;
-      const c = new AC();
-      this.ctx = c;
-      this.master = c.createGain();
-      this.master.gain.value = 0.8;
-      this.master.connect(c.destination);
-      this.sfx = c.createGain();
-      this.sfx.connect(this.master);
-      this.mus = c.createGain();
-      this.mus.gain.value = 0.32;
-      this.mus.connect(this.master);
-      const len = c.sampleRate * 2;
-      this.noiseBuf = c.createBuffer(1, len, c.sampleRate);
-      const d = this.noiseBuf.getChannelData(0);
-      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
-      const n = 1024;
-      this.dist = new Float32Array(n);
-      const k = 60;
-      for (let i = 0; i < n; i++) {
-        const x = (i * 2) / n - 1;
-        this.dist[i] = ((3 + k) * x * 20 * (Math.PI / 180)) / (Math.PI + k * Math.abs(x));
-      }
-      c.addEventListener('statechange', () => this.syncMusic());
-    }
-    const c = this.ctx;
+    c.addEventListener('statechange', () => this.syncMusic());
+    return true;
+  }
+
+  /**
+   * Try to start audio without a tap. Browsers usually refuse (the context stays
+   * suspended until the first gesture), but some allow it, e.g. Chrome for sites
+   * you play often or Android home-screen installs. Music then starts immediately.
+   */
+  tryAutoplay() {
+    if (!this.ensureCtx()) return;
+    if (this.ctx!.state !== 'running') this.ctx!.resume().catch(() => {});
+  }
+
+  /** Call from every user gesture. Safe to call repeatedly. */
+  unlock() {
+    if (!this.ensureCtx()) return;
+    const c = this.ctx!;
     // Older iPhones: a looping silent <audio> element switches the page into
     // media-playback mode, which also bypasses the silent switch.
     if (!this.silentEl) {
