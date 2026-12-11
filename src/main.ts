@@ -22,6 +22,7 @@ async function keepAwake() {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') keepAwake();
+  else sfx.suspendForBackground();
 });
 
 // ---------- input: precise timestamps ----------
@@ -44,9 +45,10 @@ window.addEventListener(
   },
   { passive: false },
 );
-// iOS only counts touchend/pointerup as a user gesture for audio
+// Mobile browsers only count touchend/pointerup/click as a gesture that may start audio
 window.addEventListener('pointerup', unlock);
 window.addEventListener('touchend', unlock);
+window.addEventListener('click', unlock);
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.code === 'Space' || e.code === 'Enter') {

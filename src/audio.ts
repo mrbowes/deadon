@@ -12,6 +12,23 @@ class Sfx {
   private nextNote = 0;
   private step = 0;
 
+  private silentEl: HTMLAudioElement | null = null;
+
+  /** Tiny silent WAV, played through an <audio> element (see unlock). */
+  private silentUrl() {
+    const sr = 8000, n = sr / 2;
+    const buf = new ArrayBuffer(44 + n);
+    const v = new DataView(buf);
+    const w = (o: number, str: string) => [...str].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+    w(36, 'data'); v.setUint32(40, n, true);
+    for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+    return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+  }
+
+  /** Call from every user gesture. Safe to call repeatedly. */
   unlock() {
     if (!this.ctx) {
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -38,7 +55,43 @@ class Sfx {
         this.dist[i] = ((3 + k) * x * 20 * (Math.PI / 180)) / (Math.PI + k * Math.abs(x));
       }
     }
-    if (this.ctx.state === 'suspended') this.ctx.resume();
+    const c = this.ctx;
+    // iPhone: ask for "playback" audio so the silent switch doesn't mute the game (Safari 17+).
+    try {
+      const nav = navigator as unknown as { audioSession?: { type: string } };
+      if (nav.audioSession) nav.audioSession.type = 'playback';
+    } catch { /* ignore */ }
+    // Older iPhones: a looping silent <audio> element switches the page into
+    // media-playback mode, which also bypasses the silent switch.
+    if (!this.silentEl) {
+      const el = document.createElement('audio');
+      el.setAttribute('playsinline', '');
+      el.setAttribute('x-webkit-airplay', 'deny');
+      el.preload = 'auto';
+      el.loop = true;
+      el.src = this.silentUrl();
+      this.silentEl = el;
+    }
+    if (this.silentEl.paused && document.visibilityState === 'visible') this.silentEl.play().catch(() => {});
+    // Resume covers 'suspended' and iOS's 'interrupted' (after a call / backgrounding).
+    if (c.state !== 'running') c.resume().catch(() => {});
+    // Playing a buffer inside the gesture is what finally unlocks some WebKit versions.
+    try {
+      const b = c.createBuffer(1, 1, 22050);
+      const src = c.createBufferSource();
+      src.buffer = b;
+      src.connect(c.destination);
+      src.start(0);
+    } catch { /* ignore */ }
+  }
+
+  /** Pause the silent element when hidden so the phone doesn't show a media player. */
+  suspendForBackground() {
+    this.silentEl?.pause();
+  }
+
+  get state(): string {
+    return this.ctx ? this.ctx.state : 'not started';
   }
 
   private get on() {

@@ -111,6 +111,7 @@ export class SettingsScene implements Scene {
       [`MUSIC: ${onOff(settings.music)}`, () => { settings.music = !settings.music; if (settings.music) sfx.startMusic(); else sfx.stopMusic(); }],
       [`ANNOUNCER: ${onOff(settings.announcer)}`, () => { settings.announcer = !settings.announcer; if (settings.announcer) sfx.announce('Dead on!'); }],
       [`VIBRATION: ${onOff(settings.vibrate)}`, () => { settings.vibrate = !settings.vibrate; }],
+      ['TEST SOUND', () => { sfx.unlock(); setTimeout(() => sfx.sting(), 60); }, '#6dff3a'],
     ];
     this.btns = rows.map(([label, fn, col], i) =>
       new Btn(16, 44 + i * 24, W - 32, 20, label, () => { fn(); save(); this.build(); }, col ?? '#9b5cff'));
@@ -119,9 +120,10 @@ export class SettingsScene implements Scene {
   update() {}
   draw(now: number) {
     drawArena(now, { dim: 0.55 });
-    text('SETTINGS', W / 2, 14, { color: 'chrome', scale: 3, align: 'center', outline: '#140a1c' });
+    text('SETTINGS', W / 2, 4, { color: 'chrome', scale: 3, align: 'center', outline: '#140a1c' });
     for (const b of this.btns) b.draw(now);
-    const y = 44 + 10 * 24 + 36;
+    text(`AUDIO: ${sfx.state.toUpperCase()}${settings.sound ? '' : ' (SOUND OFF)'}`, W / 2, 30, { color: sfx.state === 'running' ? '#6dff3a' : '#ff3b1f', align: 'center' });
+    const y = 44 + 10 * 24 + 34;
     if (settings.overkill) textBlock("OVERKILL: THE LOSER EXPLODES INTO CARTOON GORE. YOU'VE BEEN WARNED.", W / 2, y, 196, { color: '#ff3b1f', align: 'center' }, 9);
   }
   tap(x: number, y: number, _t: number, key: boolean) {
