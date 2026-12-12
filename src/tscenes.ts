@@ -8,7 +8,7 @@ import { Btn, tapButtons } from './ui';
 import { GameScene, MatchReport } from './game';
 import { HomeScene } from './menu';
 import {
-  Run, Entry, T_LEVELS, MULT, STAGES, REG_BEST_OF, BOSS_BEST_OF, CONTINUE_COST, MAX_ROUNDS,
+  Run, Entry, T_LEVELS, MULT, STAGES, REG_BEST_OF, BOSS_BEST_OF, MAX_ROUNDS,
   newRun, loadRun, saveRun, scoreParts, opponentFighter, opponentProfile, isBossStage,
   loadBoard, qualifies, addEntry, lastInitials, fmt,
 } from './tournament';
@@ -110,8 +110,6 @@ export class TournamentStartScene implements Scene {
       text('CHOOSE YOUR DIFFICULTY', W / 2, 64, { color: '#ffffff', align: 'center', outline: O });
     }
     for (const b of this.btns) b.draw(now);
-    const y = this.btns[this.btns.length - 1].y + 34;
-    textBlock(`THE BOSS FIGHTS ONE LEVEL HIGHER. HARDER LEVELS MULTIPLY YOUR SCORE. ${fmt(1000 * MAX_ROUNDS)} BASE POINTS FOR A PERFECT RUN.`, W / 2, y, 196, { color: '#c9b8ff', align: 'center', outline: O }, 10);
   }
   tap(x: number, y: number, _t: number, key: boolean) {
     if (key) return this.btns[0].onTap();
@@ -167,7 +165,7 @@ export class LadderScene implements Scene {
       portrait(f, 28, py, boss && !cur && !done);
       const name = boss && !cur && !done ? 'THE CHAMPION' : f.nick;
       text(name, 62, py + 2, { color: done ? '#5a4a80' : boss ? 'gold' : '#ffffff' });
-      text(done ? 'BEATEN' : cur ? (boss ? 'TITLE FIGHT!' : 'NEXT UP!') : boss ? `${T_LEVELS[run.level + 1]}` : '', 62, py + 11, {
+      text(done ? 'BEATEN' : cur ? (boss ? 'TITLE FIGHT!' : 'NEXT UP!') : '', 62, py + 11, {
         color: done ? '#6dff3a' : cur ? '#ffe600' : '#ff8fcf',
       });
       if (done) {
@@ -262,8 +260,7 @@ class ContinueScene implements Scene {
     const left = Math.max(0, 10 - Math.floor((now - this.t0) / 1000));
     text('CONTINUE?', W / 2, H * 0.12, { color: 'chrome', scale: 3, align: 'center', outline: O });
     text(String(left), W / 2, H * 0.22, { color: 'fire', scale: 10, align: 'center', outline: O, outlineW: 2 });
-    text(`COSTS ${fmt(CONTINUE_COST)} PTS`, W / 2, H * 0.46, { color: '#ff8fcf', align: 'center', outline: O });
-    text(`${this.run.continues} MORE LEFT AFTER THIS`, W / 2, H * 0.46 + 12, { color: '#8a7fa6', align: 'center', outline: O });
+    text(`${this.run.continues} MORE LEFT AFTER THIS`, W / 2, H * 0.48, { color: '#8a7fa6', align: 'center', outline: O });
     for (const b of this.btns) b.draw(now);
   }
   tap(x: number, y: number, _t: number, key: boolean) {
