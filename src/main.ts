@@ -1,4 +1,4 @@
-import { resize, ctx, W, H, toGame, text, rect } from './gfx';
+import { resize, ctx, W, H, TOP, BOT, toGame, text, rect } from './gfx';
 import { setScene, getScene, isTouch } from './app';
 import { sfx } from './audio';
 import { fx } from './fx';
@@ -83,13 +83,16 @@ function step(now: number) {
   s?.update(dt, now);
   fx.update(dt);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // padded strips above/below the playfield (safe areas)
+  ctx.fillStyle = '#0b0221';
+  ctx.fillRect(0, 0, W, TOP + 4);
   ctx.fillStyle = '#07010f';
-  ctx.fillRect(0, 0, W, H);
+  ctx.fillRect(0, TOP, W, H + BOT);
   const o = fx.offset();
-  ctx.setTransform(1, 0, 0, 1, o.x, o.y);
+  ctx.setTransform(1, 0, 0, 1, o.x, TOP + o.y);
   s?.draw(now);
   fx.draw();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.setTransform(1, 0, 0, 1, 0, TOP);
   fx.drawOverlay();
   s?.drawTop?.(now);
   if (isTouch() && window.innerWidth > window.innerHeight) {
@@ -112,7 +115,8 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 import * as app from './app';
 import { CHALLENGES } from './challenges';
 import { makeFighter, drawFighter } from './fighter';
-(window as unknown as Record<string, unknown>).__deadon = { app, CHALLENGES, makeFighter, drawFighter, fx, ctx, sfx };
+import * as gfx from './gfx';
+(window as unknown as Record<string, unknown>).__deadon = { app, CHALLENGES, makeFighter, drawFighter, fx, ctx, sfx, gfx };
 
 // Upload any tournament scores that failed to send while offline.
 import { flushPending } from './online';

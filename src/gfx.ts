@@ -11,16 +11,41 @@ let cssScale = 1;
 let offX = 0;
 let offY = 0;
 
+/**
+ * Padding (in game pixels) reserved above and below the playfield. Every screen
+ * is drawn inside it, so no text sits under a phone's notch, status bar or
+ * rounded corners, and nothing hugs the home-indicator area at the bottom.
+ */
+export let TOP = 12;
+export let BOT = 0;
+const MIN_TOP_CSS = 20; // the requested minimum, in CSS pixels
+
+/** Device safe-area insets (notch, home indicator) in CSS pixels. */
+function safeInsets() {
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
+  document.body.appendChild(probe);
+  const cs = getComputedStyle(probe);
+  const r = { top: parseFloat(cs.paddingTop) || 0, bottom: parseFloat(cs.paddingBottom) || 0 };
+  probe.remove();
+  return r;
+}
+
 export function resize() {
   const iw = window.innerWidth;
   const ih = window.innerHeight;
-  const want = ih >= iw ? Math.round((W * ih) / iw) : 384;
-  H = Math.max(360, Math.min(468, want));
+  const ins = safeInsets();
+  // first pass: approximate scale from the full aspect ratio
+  const approx = iw / W;
+  TOP = Math.ceil((Math.max(MIN_TOP_CSS, ins.top + 8)) / approx);
+  BOT = Math.ceil(ins.bottom / approx);
+  const total = ih >= iw ? Math.round((W * ih) / iw) : 384 + TOP + BOT;
+  H = Math.max(360, Math.min(468, total - TOP - BOT));
   canvas.width = W;
-  canvas.height = H;
-  cssScale = Math.min(iw / W, ih / H);
+  canvas.height = H + TOP + BOT;
+  cssScale = Math.min(iw / W, ih / canvas.height);
   const cw = W * cssScale;
-  const ch = H * cssScale;
+  const ch = canvas.height * cssScale;
   offX = (iw - cw) / 2;
   offY = (ih - ch) / 2;
   canvas.style.width = cw + 'px';
@@ -31,7 +56,7 @@ export function resize() {
 }
 
 export function toGame(clientX: number, clientY: number) {
-  return { x: (clientX - offX) / cssScale, y: (clientY - offY) / cssScale };
+  return { x: (clientX - offX) / cssScale, y: (clientY - offY) / cssScale - TOP };
 }
 
 // ---------- pixel primitives ----------
