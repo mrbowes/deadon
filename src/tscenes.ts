@@ -326,28 +326,27 @@ class TallyScene implements Scene {
       text('GAME OVER', W / 2, 18, { color: 'fire', scale: 4, align: 'center', outline: O, outlineW: 2 });
       text(`YOU CLEARED ${this.run.stage} OF ${STAGES} STAGES`, W / 2, 50, { color: '#ffffff', align: 'center', outline: O });
     }
-    panel(8, 74, W - 16, 150, '#140a24', '#9b5cff');
+    panel(8, 74, W - 16, 132, '#140a24', '#9b5cff');
     const s = this.step(e);
-    let y = 84;
+    let y = 86;
     this.lines.forEach((l, i) => {
       if (s < i) return;
       const k = Math.min(1, (e - 600 - i * 800) / 500);
       text(l.label, 16, y, { color: '#c9b8ff' });
-      text(`${l.prefix}${fmt(l.value * k)}`, W - 16, y + 10, { color: l.color, scale: 1, align: 'right' });
-      y += 26;
+      text(`${l.prefix}${fmt(l.value * k)}`, W - 16, y, { color: l.color, align: 'right' });
+      y += 16;
     });
     if (s >= this.lines.length) {
       text(`DIFFICULTY: ${T_LEVELS[this.run.level]}`, 16, y, { color: '#c9b8ff' });
-      text(`X${MULT[this.run.level]}`, W - 16, y + 10, { color: '#ffe600', align: 'right' });
-      y += 26;
+      text(`X${MULT[this.run.level]}`, W - 16, y, { color: '#ffe600', align: 'right' });
     }
     if (s >= this.lines.length + 1) {
       const k = Math.min(1, (e - 600 - (this.lines.length + 1) * 800) / 700);
-      rect(16, y - 2, W - 32, 1, '#9b5cff');
-      text('FINAL SCORE', W / 2, y + 4, { color: '#ffffff', align: 'center' });
-      text(fmt(this.total * k), W / 2, y + 16, { color: 'gold', scale: 3, align: 'center', outline: O });
+      rect(16, 152, W - 32, 1, '#9b5cff');
+      text('FINAL SCORE', W / 2, 158, { color: '#ffffff', align: 'center' });
+      text(fmt(this.total * k), W / 2, 172, { color: 'gold', scale: 3, align: 'center', outline: O });
     }
-    text(`DEAD-ONS THIS RUN: ${this.run.deadOns}`, W / 2, 232, { color: '#ff8fcf', align: 'center', outline: O });
+    text(`DEAD-ONS THIS RUN: ${this.run.deadOns}`, W / 2, 216, { color: '#ff8fcf', align: 'center', outline: O });
     if (this.done(e) && Math.floor(now / 300) % 2) {
       text(this.total > 0 ? 'TAP TO ENTER YOUR INITIALS' : 'TAP TO CONTINUE', W / 2, H - 24, { color: '#ffffff', align: 'center', outline: O });
     }
@@ -487,13 +486,11 @@ export class LeaderboardScene implements Scene {
       panel(6, y, W - 12, rowH - 3, hi ? '#3a1a4a' : '#140a24', hi ? '#ffffff' : i < 3 ? '#ffc400' : '#3b2a66');
       const c = medal[i] ?? '#ffffff';
       const big = rowH >= 26;
-      text(String(i + 1), 18, y + 5, { color: c, align: 'center' });
-      text(en.name, 30, y + (big ? 3 : 5), { color: c, scale: big ? 2 : 1 });
-      text(fmt(en.score), W - 12, y + (big ? 6 : 5), { color: c, scale: big ? 2 : 1, align: 'right' });
-      if (big) {
-        const tag = `${T_LEVELS[en.level] ?? ''} ${en.stage >= STAGES ? 'CHAMP' : `ST${en.stage}`}${en.deadOns ? ` ${en.deadOns}X0MS` : ''}`;
-        text(tag, 30, y + 18, { color: '#8a7fa6' });
-      }
+      text(String(i + 1), 18, y + Math.round((rowH - 3 - 7) / 2), { color: c, align: 'center' });
+      const ty = y + Math.round((rowH - 3 - (big ? 14 : 7)) / 2);
+      text(en.name, 30, ty, { color: c, scale: big ? 2 : 1 });
+      text(T_LEVELS[en.level] ?? '', big ? 70 : 54, y + Math.round((rowH - 3 - 7) / 2), { color: '#8a7fa6' });
+      text(fmt(en.score), W - 12, ty, { color: c, scale: big ? 2 : 1, align: 'right' });
     });
     if (this.tab === 'world' && this.mine && this.rank > 0) {
       text(`YOUR WORLD RANK: #${this.rank}`, W / 2, H - 50, { color: '#6dff3a', align: 'center', outline: O });
