@@ -9,7 +9,7 @@ Play: https://mrbowes.github.io/deadon/ (portrait, phone-first; Space bar works 
 - Each round is a random challenge. You get **one tap**. Your score is how many ms early or late you tapped.
 - Tapping during the 3-2-1 countdown is a **false start**: you lose the round.
 - In 2-player mode both players get the identical challenge (same seed), and scores stay hidden until both have tapped.
-- Best of 3 / 5 / 7. Ratings: DEAD ON!! (0ms), LEGENDARY (<10), BEEFCAKE (<30), PUMPED, SWEATY, DOUGHY, WET NOODLE.
+- Best of 3 / 5 / 7. Ratings: DEAD ON!! (0ms, triggers a full-arena celebration), LEGENDARY (<10), BEEFCAKE (<30), PUMPED, SWEATY, DOUGHY, WET NOODLE.
 
 ### Challenges
 | Name | What to do |
@@ -20,14 +20,14 @@ Play: https://mrbowes.github.io/deadon/ (portrait, phone-first; Space bar works 
 | Ping Pong Pain | Bounces back and forth, faster each pass |
 | Ghost Bar | Indicator vanishes before the target |
 | Ring of Doom | Shrinking ring must match the target circle |
+| Shockwave | Expanding ring must match the target circle |
 | Blind Clock | Tap at an exact time; the clock goes dark after 1s |
 | Power Surge | Power meter rises and falls past a line |
 | Drop Zone | Dumbbell drops (with gravity) through a catch line |
 | Joust Swing | Pugil stick pendulum smacks an opponent's head |
-| Max Flex | Only one pump hits MAX – tap at that peak |
 
 ### Settings
-Overkill mode (loser explodes into cartoon gore that splatters the screen), CPU level, match length, how-to prompt, challenge tips, sound, music, announcer (browser speech), vibration (Android only).
+Overkill mode (loser explodes into cartoon gore that splatters the screen), CPU level, match length, challenge tips (shown in the next-event preview), sound, music, announcer (browser speech), vibration (Android only).
 
 ## Tech
 - Vite + TypeScript, plain HTML canvas, no runtime dependencies
@@ -49,13 +49,13 @@ Pushing to `main` deploys to GitHub Pages via `.github/workflows/deploy.yml`.
 | File | Purpose |
 |---|---|
 | `src/main.ts` | Boot, input (precise timestamps), render loop, wake lock |
-| `src/game.ts` | Match flow: VS → ready → tip → 3-2-1 → play → reveal → celebrate |
-| `src/challenges.ts` | The 11 challenge types (deterministic per seed) |
+| `src/game.ts` | Match flow: VS → ready (next-event preview) → 3-2-1 → play → reveal → celebrate |
+| `src/challenges.ts` | The 11 challenge types + preview icons (deterministic per seed) |
 | `src/ai.ts` | CPU roster, scoring, rating tiers |
 | `src/fighter.ts` | Procedural pixel athletes + name generator |
 | `src/fx.ts` | Particles, confetti, fireworks, foam fingers, gore + drips |
 | `src/arena.ts` | Arena backdrop, crowd, spotlights, pedestals |
-| `src/menu.ts` | Home, settings, how-to screens |
+| `src/menu.ts` | Home and settings screens |
 | `src/gfx.ts`, `src/font.ts` | Pixel primitives and 5×7 bitmap font |
 
 ## Future ideas

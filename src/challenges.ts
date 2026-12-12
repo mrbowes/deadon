@@ -18,6 +18,8 @@ export interface ChallengeDef {
   name: string;
   tip: string;
   create(r: RNG): ChallengeInst;
+  /** Small picture for the "next event" preview, centred on (cx, cy), about 40px. */
+  icon(cx: number, cy: number): void;
 }
 
 const TAU = Math.PI * 2;
@@ -119,6 +121,13 @@ const spin: ChallengeDef = {
     const targets = crossings((t) => wrapPi(ang(t) - th), duration, true).filter((t) => t > 250);
     return { duration, targets, draw(t) { const cx = W / 2, cy = CY(); dial(cx, cy, R, th, HOT); blade(cx, cy, R, ang(t)); } };
   },
+  icon(cx, cy) {
+    ring(cx, cy, 13, 16, TRACK);
+    for (let a = 0.6; a <= 0.85; a += 0.03) for (let k = 13; k <= 16; k++) px(cx + Math.cos(a) * k, cy + Math.sin(a) * k, HOT);
+    line(cx, cy, cx + 10, cy - 10, CHROME, 2);
+    disc(cx, cy, 3, '#ff6a00');
+    text('>>', cx, cy + 20, { color: YEL, align: 'center' });
+  },
 };
 
 const reverse: ChallengeDef = {
@@ -142,6 +151,13 @@ const reverse: ChallengeDef = {
       },
     };
   },
+  icon(cx, cy) {
+    ring(cx, cy, 13, 16, TRACK);
+    for (let a = 2.2; a <= 2.45; a += 0.03) for (let k = 13; k <= 16; k++) px(cx + Math.cos(a) * k, cy + Math.sin(a) * k, '#00d5ff');
+    line(cx, cy, cx + 10, cy - 10, CHROME, 2);
+    disc(cx, cy, 3, '#ff6a00');
+    text('<>', cx, cy + 20, { color: YEL, align: 'center' });
+  },
 };
 
 const sweep: ChallengeDef = {
@@ -153,6 +169,12 @@ const sweep: ChallengeDef = {
       duration: d + T + 450, targets: [d + ut * T],
       draw(t) { const cy = CY(); trackH(cy, ut); indicatorV(X0 + (X1 - X0) * u(t), cy); text('ONE SHOT', W / 2, cy + 22, { color: TICK, align: 'center' }); },
     };
+  },
+  icon(cx, cy) {
+    rect(cx - 18, cy - 3, 36, 6, TRACK);
+    rect(cx + 8, cy - 5, 2, 10, HOT);
+    rect(cx - 8, cy - 9, 3, 18, CHROME);
+    text('>', cx + 14, cy + 9, { color: YEL });
   },
 };
 
@@ -187,6 +209,13 @@ const pingpong: ChallengeDef = {
       },
     };
   },
+  icon(cx, cy) {
+    rect(cx - 18, cy - 3, 36, 6, TRACK);
+    rect(cx - 21, cy - 6, 2, 12, HOT); rect(cx + 19, cy - 6, 2, 12, HOT);
+    rect(cx - 1, cy - 2, 2, 4, HOT);
+    rect(cx + 6, cy - 9, 3, 18, CHROME);
+    text('<>', cx, cy + 11, { color: YEL, align: 'center' });
+  },
 };
 
 const vanish: ChallengeDef = {
@@ -206,6 +235,13 @@ const vanish: ChallengeDef = {
         if (revealed || u(t) < hide) indicatorV(X0 + (X1 - X0) * u(t), cy);
       },
     };
+  },
+  icon(cx, cy) {
+    rect(cx - 18, cy - 3, 36, 6, TRACK);
+    for (let y = cy - 3; y < cy + 3; y++) for (let x = cx; x < cx + 18; x++) if ((x + y) % 2 === 0) px(x, y, DARK);
+    rect(cx + 11, cy - 5, 2, 10, HOT);
+    rect(cx - 10, cy - 9, 3, 18, CHROME);
+    text('?', cx + 6, cy - 16, { color: '#9b5cff' });
   },
 };
 
@@ -228,6 +264,12 @@ const shrink: ChallengeDef = {
       },
     };
   },
+  icon(cx, cy) {
+    dotCircle(cx, cy, 8, HOT, 0.2);
+    ring(cx, cy, 15, 17, CHROME);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { px(cx + dx * 12, cy + dy * 12, YEL); px(cx + dx * 11, cy + dy * 11, YEL); }
+    skull(cx, cy);
+  },
 };
 
 const clock: ChallengeDef = {
@@ -249,6 +291,11 @@ const clock: ChallengeDef = {
         if (!shown) text('COUNT IN YOUR HEAD!', cx, cy + 44, { color: '#9b5cff', align: 'center' });
       },
     };
+  },
+  icon(cx, cy) {
+    rect(cx - 19, cy - 9, 38, 18, DARK);
+    rect(cx - 18, cy - 8, 36, 16, '#061a0c');
+    text('?.??', cx, cy - 3, { color: '#6dff3a', align: 'center' });
   },
 };
 
@@ -287,6 +334,13 @@ const power: ChallengeDef = {
       },
     };
   },
+  icon(cx, cy) {
+    rect(cx - 5, cy - 18, 10, 36, DARK);
+    rect(cx - 4, cy + 2, 8, 15, '#6dff3a');
+    rect(cx - 4, cy - 6, 8, 8, YEL);
+    rect(cx - 9, cy - 10, 18, 2, HOT);
+    rect(cx - 14, cy - 8, 28, 2, '#c0c0c0');
+  },
 };
 
 const drop: ChallengeDef = {
@@ -313,6 +367,12 @@ const drop: ChallengeDef = {
         }
       },
     };
+  },
+  icon(cx, cy) {
+    rect(cx - 7, cy - 9, 14, 2, '#c0c0c0');
+    rect(cx - 11, cy - 13, 4, 10, '#55556a'); rect(cx + 7, cy - 13, 4, 10, '#55556a');
+    for (let x = cx - 18; x < cx + 18; x += 4) rect(x, cy + 8, 2, 1, HOT);
+    text('V', cx, cy - 2, { color: YEL, align: 'center' });
   },
 };
 
@@ -347,74 +407,50 @@ const joust: ChallengeDef = {
       },
     };
   },
-};
-
-const flex: ChallengeDef = {
-  id: 'flex', name: 'MAX FLEX', tip: 'ONLY ONE PUMP HITS MAX. TAP AT THE PEAK OF THAT ONE!',
-  create(r) {
-    const d = 300, n = 6, per: number[] = [], h: number[] = [], starts: number[] = [];
-    const maxI = ri(r, 2, 4);
-    const hasBand = r() < 0.5;
-    const band = () => hasBand;
-    for (let i = 0; i < n; i++) { per.push(rr(r, 520, 760)); h.push(i === maxI ? 1 : rr(r, 0.45, 0.8)); }
-    let acc = d;
-    for (const p of per) { starts.push(acc); acc += p; }
-    const end = acc;
-    const v = (t: number) => {
-      if (t < d || t >= end) return 0.1;
-      let i = 0;
-      while (i < n - 1 && t >= starts[i + 1]) i++;
-      const x = (t - starts[i]) / per[i];
-      return 0.1 + (h[i] - 0.1) * (1 - Math.cos(TAU * x)) / 2;
-    };
-    return {
-      duration: end + 200, targets: [starts[maxI] + per[maxI] / 2],
-      draw(t) {
-        const cx = W / 2, cy = CY(), val = v(t);
-        // meter
-        const mx = cx + 44, hgt = 140, yb = cy + 70;
-        rect(mx - 3, yb - hgt - 3, 22, hgt + 6, DARK);
-        rect(mx - 1, yb - hgt - 1, 18, hgt + 2, '#0a0418');
-        const fill = Math.round(val * hgt);
-        for (let i = 0; i < fill; i++) rect(mx, yb - i - 1, 16, 1, i / hgt > 0.85 ? '#ff3b1f' : '#9b5cff');
-        rect(mx - 6, yb - hgt - 1, 28, 2, HOT);
-        text('MAX', mx + 8, yb - hgt - 12, { color: HOT, align: 'center' });
-        skull(mx + 30, yb - hgt);
-        text('VEIN-O-METER', mx + 8, yb + 8, { color: TICK, align: 'center' });
-        // the arm: upper arm horizontal, forearm up, bicep balloons on top
-        const sk = '#e0a874', skd = '#a86c3a', skl = '#ffd2a8';
-        const ex = cx - 30, ey = cy + 30; // elbow
-        rect(0, ey - 9, ex + 2, 20, DARK);
-        rect(0, ey - 8, ex + 1, 18, sk);
-        rect(0, ey + 5, ex + 1, 5, skd);
-        rect(ex - 9, ey - 66, 20, 76, DARK);
-        rect(ex - 8, ey - 65, 18, 74, sk);
-        rect(ex + 4, ey - 65, 6, 74, skd);
-        rect(ex - 8, ey - 65, 3, 74, skl);
-        if (band()) { rect(ex - 9, ey - 58, 20, 6, DARK); rect(ex - 8, ey - 57, 18, 4, '#ff2e88'); }
-        disc(ex + 1, ey - 70, 11, DARK);
-        disc(ex + 1, ey - 70, 10, sk);
-        for (let k = 0; k < 3; k++) rect(ex - 6 + k * 5, ey - 79, 4, 3, skl);
-        const br = 10 + val * 16;
-        const bx = ex - 34, by = ey - 8 - br * 0.55;
-        disc(bx, by, br + 1, DARK);
-        disc(bx, by, br, sk);
-        disc(bx + br * 0.3, by + br * 0.35, br * 0.6, skd);
-        disc(bx - br * 0.05, by - br * 0.05, br * 0.72, sk);
-        disc(bx - br * 0.35, by - br * 0.4, br * 0.28, skl);
-        if (val > 0.7) {
-          let vx = bx - br * 0.6, vy = by - br * 0.1;
-          for (let i = 0; i < 6; i++) { const nx = vx + br * 0.22, ny = vy + (i % 2 ? -3 : 3); line(vx, vy, nx, ny, '#7a3fbf'); vx = nx; vy = ny; }
-        }
-        if (val > 0.85) { px(bx + br, by - br, '#8af3ff'); px(bx + br + 1, by - br + 1, '#8af3ff'); }
-        const bxText = bx; const byText = by;
-        if (val > 0.92) text('MAXXX!', bxText + 10, byText - br - 12, { color: 'fire', scale: 2, align: 'center', outline: DARK });
-      },
-    };
+  icon(cx, cy) {
+    line(cx, cy - 16, cx + 10, cy + 8, '#c8b48a', 2);
+    disc(cx, cy - 16, 2, '#c0c0c0');
+    disc(cx + 10, cy + 8, 5, '#ff2e88');
+    disc(cx - 10, cy + 8, 5, '#e0a874');
+    rect(cx - 14, cy + 6, 8, 2, '#111111');
   },
 };
 
-export const CHALLENGES: ChallengeDef[] = [spin, reverse, sweep, pingpong, vanish, shrink, clock, power, drop, joust, flex];
+const grow: ChallengeDef = {
+  id: 'grow', name: 'SHOCKWAVE', tip: 'TAP WHEN THE EXPANDING RING MATCHES THE PINK CIRCLE.',
+  create(r) {
+    const d = rr(r, 250, 650), T = rr(r, 1500, 2100), r1 = 96, rt = rr(r, 30, 78);
+    const rad = (t: number) => (t < d ? 0 : r1 * Math.pow(Math.min(1, (t - d) / T), 1.35));
+    const duration = d + T + 300;
+    return {
+      duration, targets: crossings((t) => rad(t) - rt, duration),
+      draw(t) {
+        const cx = W / 2, cy = CY();
+        dotCircle(cx, cy, rt - 1, HOT, 0.05, 1);
+        dotCircle(cx, cy, rt, HOT, 0.05, 1);
+        dotCircle(cx, cy, rt + 1, '#ffd1ec', 0.12, 1);
+        skull(cx + rt + 10, cy - 10);
+        // the bomb at the centre
+        const pulse = t < d ? (Math.floor(t / 80) % 2) : 0;
+        disc(cx, cy, 7 + pulse, DARK);
+        disc(cx, cy, 6 + pulse, '#2b2b33');
+        disc(cx - 2, cy - 2, 2, '#55556a');
+        rect(cx + 3, cy - 9, 2, 4, '#c8b48a');
+        if (t < d) px(cx + 4, cy - 10 - (Math.floor(t / 60) % 2), YEL);
+        const k = rad(t);
+        if (k > 3) { ring(cx, cy, k - 2.5, k + 2.5, DARK); ring(cx, cy, k - 1, k + 1, CHROME); }
+      },
+    };
+  },
+  icon(cx, cy) {
+    dotCircle(cx, cy, 15, HOT, 0.12);
+    ring(cx, cy, 7, 9, CHROME);
+    disc(cx, cy, 3, '#2b2b33');
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { px(cx + dx * 19, cy + dy * 19, YEL); px(cx + dx * 18, cy + dy * 18, YEL); }
+  },
+};
+
+export const CHALLENGES: ChallengeDef[] = [spin, reverse, sweep, pingpong, vanish, shrink, grow, clock, power, drop, joust];
 
 /** Shuffle-bag so a match rarely repeats a challenge. */
 export class ChallengeBag {

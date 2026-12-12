@@ -15,7 +15,6 @@ export interface Settings {
   overkill: boolean;
   ai: number; // 0 easy .. 3 brutal, 4 random
   bestOf: number;
-  howTo: boolean;
   tips: boolean;
   sound: boolean;
   music: boolean;
@@ -33,7 +32,6 @@ const defaults: Settings = {
   overkill: false,
   ai: 1,
   bestOf: 5,
-  howTo: true,
   tips: true,
   sound: true,
   music: true,

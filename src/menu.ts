@@ -10,8 +10,7 @@ import { GameScene } from './game';
 import { LEVELS } from './ai';
 
 function startMatch(mode: 'solo' | 'duo') {
-  if (settings.howTo) setScene(new HowToScene(mode));
-  else setScene(new GameScene(mode));
+  setScene(new GameScene(mode));
 }
 
 export class HomeScene implements Scene {
@@ -128,7 +127,6 @@ export class SettingsScene implements Scene {
       }, '#e8202a'],
       [`CPU LEVEL: ${LEVELS[settings.ai]}`, () => (settings.ai = (settings.ai + 1) % LEVELS.length)],
       [`MATCH: BEST OF ${settings.bestOf}`, () => (settings.bestOf = settings.bestOf === 3 ? 5 : settings.bestOf === 5 ? 7 : 3)],
-      [`HOW-TO PROMPT: ${onOff(settings.howTo)}`, () => (settings.howTo = !settings.howTo)],
       [`CHALLENGE TIPS: ${onOff(settings.tips)}`, () => (settings.tips = !settings.tips)],
       [`SOUND: ${onOff(settings.sound)}`, () => { settings.sound = !settings.sound; sfx.syncMusic(); }],
       [`MUSIC: ${onOff(settings.music)}`, () => { settings.music = !settings.music; sfx.syncMusic(); }],
@@ -151,60 +149,6 @@ export class SettingsScene implements Scene {
   }
   tap(x: number, y: number, _t: number, key: boolean) {
     if (key) return setScene(new HomeScene());
-    tapButtons(this.btns, x, y, performance.now());
-  }
-}
-
-export class HowToScene implements Scene {
-  btns: Btn[] = [];
-  dont = false;
-  constructor(private mode: 'solo' | 'duo') {}
-  enter() {
-    const go = () => {
-      if (this.dont) { settings.howTo = false; save(); }
-      setScene(new GameScene(this.mode));
-    };
-    this.btns = [
-      new Btn(20, H - 68, W - 40, 16, "[ ] DON'T SHOW AGAIN", () => {
-        this.dont = !this.dont;
-        this.btns[0].label = `[${this.dont ? 'X' : ' '}] DON'T SHOW AGAIN`;
-      }, '#8a7fa6'),
-      new Btn(30, H - 44, W - 60, 26, "LET'S GO!", go, '#6dff3a', 2),
-    ];
-  }
-  update() {}
-  draw(now: number) {
-    drawArena(now, { dim: 0.6 });
-    panel(8, 8, W - 16, H - 84, '#140a24', '#ff2e88');
-    text('HOW TO PLAY', W / 2, 18, { color: 'chrome', scale: 2, align: 'center', outline: '#140a1c' });
-    const first = Math.ceil(settings.bestOf / 2);
-    const lines = [
-      'ONE TAP PER ROUND.',
-      'TAP THE MOMENT IT HITS THE TARGET.',
-      'CLOSEST IN MILLISECONDS WINS.',
-      'TAP DURING 3-2-1 AND YOU LOSE THE ROUND.',
-      this.mode === 'duo' ? 'TAKE TURNS. SAME CHALLENGE, SAME SPEED.' : 'BEAT THE CPU ATHLETE.',
-      `FIRST TO ${first} WINS!`,
-    ];
-    // Big text when it fits (most phones), smaller on short screens.
-    const bottom = H - 80;
-    const layout = (sc: number, dry: boolean) => {
-      let y = 44;
-      const lh = 9 * sc, gap = 4 * sc;
-      for (const l of lines) {
-        if (!dry) text('>', 14, y, { color: '#ff2e88', scale: sc });
-        const h = dry ? wrap(l, W - 30 - 8 * sc, sc).length * lh : textBlock(l, 22 + 4 * (sc - 1), y, W - 30 - 8 * sc, { color: '#ffffff', scale: sc }, lh);
-        y += h + gap;
-      }
-      return y;
-    };
-    const sc = layout(2, true) <= bottom ? 2 : 1;
-    layout(sc, false);
-    if (!isTouch()) text('SPACEBAR WORKS TOO', W / 2, bottom - 4, { color: '#8a7fa6', align: 'center' });
-    for (const b of this.btns) b.draw(now);
-  }
-  tap(x: number, y: number, _t: number, key: boolean) {
-    if (key) return this.btns[1].onTap();
     tapButtons(this.btns, x, y, performance.now());
   }
 }

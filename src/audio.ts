@@ -230,13 +230,13 @@ class Sfx {
     this.crowd(4, 0.3);
   }
 
-  announce(s: string) {
+  announce(s: string, rate = 0.95) {
     if (!settings.announcer || !settings.sound || !('speechSynthesis' in window)) return;
     try {
       speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(s);
       u.pitch = 0.45;
-      u.rate = 0.95;
+      u.rate = rate;
       u.volume = 1;
       speechSynthesis.speak(u);
     } catch {

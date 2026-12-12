@@ -10,7 +10,7 @@ import { mulberry32, randSeed, hashStr } from './rng';
 import { Btn, tapButtons } from './ui';
 import { HomeScene } from './menu';
 
-type Phase = 'vs' | 'ready' | 'tip' | 'count' | 'play' | 'locked' | 'reveal' | 'celebrate';
+type Phase = 'vs' | 'ready' | 'count' | 'play' | 'locked' | 'reveal' | 'celebrate';
 
 interface Slot {
   f: Fighter;
@@ -24,7 +24,6 @@ interface Slot {
 }
 
 const STEP = 650; // countdown step
-const TIP_MS = 2000;
 const QUIPS = [
   'ABSOLUTELY DEAD ON!', 'PURE, UNFILTERED BEEF.', 'THE CROWD GOES MILD... NO, WILD!', 'PROTEIN SHAKES FOR EVERYONE!',
   'MILLISECONDS OF GLORY!', 'FLEX ON THEM. FLEX ON THEM ALL.', 'THAT WAS LEGALLY A MASSACRE.', 'SOMEBODY GET THIS ATHLETE A SPRAY TAN.',
@@ -115,9 +114,6 @@ export class GameScene implements Scene {
   update(_dt: number, now: number) {
     const e = now - this.t0;
     switch (this.phase) {
-      case 'tip':
-        if (e >= TIP_MS) this.set('count', now);
-        break;
       case 'count': {
         const n = Math.floor(e / STEP);
         if (n !== this.lastBeep && n < 3) {
@@ -184,9 +180,33 @@ export class GameScene implements Scene {
     }
   }
 
+  private isDeadOn(i: number) {
+    const r = this.results[i];
+    return !!r && r.kind === 'hit' && Math.round(Math.abs(r.err)) === 0;
+  }
+
+  /** 0ms. Basically impossible, so the whole arena loses its mind. */
+  private deadOnParty(i: number) {
+    const x = i === 0 ? W * 0.27 : W * 0.73;
+    for (let k = 0; k < 6; k++) fx.confetti(20 + Math.random() * (W - 40), 40 + Math.random() * H * 0.5, 140, 0.55);
+    fx.confetti(x, 70, 250, 0.7);
+    fx.rain(160);
+    for (let k = 0; k < 5; k++) fx.firework(20 + Math.random() * (W - 40), 30 + Math.random() * H * 0.4);
+    fx.sparks(x, 70, 80, '#ffe600');
+    fx.hit(7, 0.9, '#ffe680');
+    fx.pop('DEAD ON!!', W / 2, H * 0.42, 'chrome', 3, 2600);
+    sfx.sting();
+    sfx.firework();
+    sfx.crowd(4, 0.45);
+    vibrate([80, 40, 80, 40, 200]);
+    sfx.announce('Deeeeead on!!!', 0.6);
+  }
+
   private revealUpdate(e: number) {
     if (e >= 250 && this.once('a')) sfx.reveal();
     if (e >= 1050 && this.once('b')) sfx.reveal();
+    if (e >= 650 && this.isDeadOn(0) && this.once('do0')) this.deadOnParty(0);
+    if (e >= 1450 && this.isDeadOn(1) && this.once('do1')) this.deadOnParty(1);
     if (e >= 1850 && this.once('v')) {
       const w = this.roundWinner;
       if (w >= 0) {
@@ -198,7 +218,7 @@ export class GameScene implements Scene {
         sfx.sting();
         sfx.crowd(2, 0.25);
         vibrate(40);
-        sfx.announce(tier(this.results[w]!).word.replace(/!/g, ''));
+        if (!this.isDeadOn(0) && !this.isDeadOn(1)) sfx.announce(tier(this.results[w]!).word.replace(/!/g, ''));
         if (settings.overkill) {
           fx.gore(this.pedX(1 - w), top - 40, 40);
           sfx.splat();
@@ -262,10 +282,7 @@ export class GameScene implements Scene {
         if (e > 500) this.startRound(now);
         break;
       case 'ready':
-        if (e > 450) {
-          if (settings.tips) this.set('tip', now);
-          else this.set('count', now);
-        }
+        if (e > 450) this.set('count', now);
         break;
       case 'count':
         this.tapT = 0;
@@ -285,7 +302,10 @@ export class GameScene implements Scene {
         break;
       }
       case 'reveal':
-        if (e < 1850) this.t0 = now - 1850;
+        if (e < 1850) {
+          this.t0 = now - 1850;
+          this.revealUpdate(1850);
+        }
         else if (e > 2300) {
           if (this.matchWinner >= 0) {
             this.btns.forEach((b) => (b.visible = false));
@@ -309,7 +329,7 @@ export class GameScene implements Scene {
     rect(0, 20, W, 1, '#ff2e88');
     for (let i = 0; i < 2; i++) {
       const s = this.slots[i];
-      const active = (this.phase === 'play' || this.phase === 'ready' || this.phase === 'tip' || this.phase === 'count') && this.turn === i;
+      const active = (this.phase === 'play' || this.phase === 'ready' || this.phase === 'count') && this.turn === i;
       const blink = active && Math.floor(now / 250) % 2 === 0;
       const label = s.f.nick.length > 11 ? s.f.nick : `${s.tag} ${s.f.nick}`;
       text(label, i === 0 ? 4 : W - 4, 3, { color: blink ? '#ffffff' : s.color, align: i === 0 ? 'left' : 'right' });
@@ -355,33 +375,27 @@ export class GameScene implements Scene {
         drawArena(now, { dim: 0.55 });
         this.hud(now);
         const s = this.cur();
-        text(`ROUND ${this.round}`, W / 2, 30, { color: 'chrome', scale: 3, align: 'center', outline: '#140a1c' });
-        if (this.mode === 'duo' && this.turn === 1) {
-          text('PASS THE DEVICE TO', W / 2, 62, { color: '#ffe600', align: 'center', outline: '#140a1c' });
-          text('PLAYER 2', W / 2, 74, { color: 'neon', scale: 3, align: 'center', outline: '#140a1c' });
-        } else if (this.mode === 'duo') {
-          text('YOU ARE UP', W / 2, 62, { color: '#ffe600', align: 'center', outline: '#140a1c' });
-          text('PLAYER 1', W / 2, 74, { color: 'ice', scale: 3, align: 'center', outline: '#140a1c' });
+        text(`ROUND ${this.round}`, W / 2, 28, { color: 'chrome', scale: 3, align: 'center', outline: '#140a1c' });
+        if (this.mode === 'duo') {
+          text(this.turn === 1 ? 'PASS THE DEVICE TO' : 'YOU ARE UP', W / 2, 56, { color: '#ffe600', align: 'center', outline: '#140a1c' });
+          text(this.turn === 1 ? 'PLAYER 2' : 'PLAYER 1', W / 2, 66, { color: this.turn === 1 ? 'neon' : 'ice', scale: 2, align: 'center', outline: '#140a1c' });
         } else {
-          text('YOUR TURN', W / 2, 70, { color: '#ffe600', scale: 2, align: 'center', outline: '#140a1c' });
+          text('YOUR TURN', W / 2, 60, { color: '#ffe600', scale: 2, align: 'center', outline: '#140a1c' });
         }
-        text(s.f.nick, W / 2, 104, { color: s.grad, scale: 2, align: 'center', outline: '#140a1c' });
-        if (e > 450 && blink) text('TAP WHEN READY', W / 2, 126, { color: '#ffffff', align: 'center', outline: '#140a1c' });
+        // next event preview
+        const py = 88;
+        panel(8, py, W - 16, 86, '#140a24', '#9b5cff');
+        text('NEXT EVENT', W / 2, py + 5, { color: '#8a7fa6', align: 'center' });
+        text(this.def.name, W / 2, py + 16, { color: 'chrome', scale: 2, align: 'center', outline: '#140a1c' });
+        rect(16, py + 36, 44, 44, '#0b0221');
+        this.def.icon(38, py + 58);
+        if (settings.tips) textBlock(this.def.tip, 68, py + 38, W - 84, { color: '#ffe600' }, 10);
+        text(s.f.nick, W / 2, py + 94, { color: s.grad, scale: 2, align: 'center', outline: '#140a1c' });
+        if (e > 450 && blink) text('TAP WHEN READY', W / 2, py + 114, { color: '#ffffff', align: 'center', outline: '#140a1c' });
         const pt = H - 58;
-        pedestal(W / 2, pt, 64, s.ped);
-        drawFighter(s.f, this.bob(now, 0) ? 'flex' : 'flex2', W / 2, pt, 2);
-        break;
-      }
-      case 'tip': {
-        drawArena(now, { dim: 0.65 });
-        this.hud(now);
-        text(this.def.name, W / 2, 30, { color: 'chrome', scale: 2, align: 'center', outline: '#140a1c' });
-        textBlock(this.def.tip, W / 2, 50, 196, { color: '#ffe600', align: 'center', outline: '#140a1c' }, 10);
-        this.inst.draw(0);
-        const k = Math.min(1, e / TIP_MS);
-        rect(20, H - 22, W - 40, 4, '#140a1c');
-        rect(21, H - 21, (W - 42) * (1 - k), 2, '#ff2e88');
-        text('GET READY...', W / 2, H - 36, { color: '#ffffff', align: 'center' });
+        const fs = H >= 440 ? 2 : 1;
+        pedestal(W / 2, pt, fs === 2 ? 64 : 46, s.ped);
+        drawFighter(s.f, this.bob(now, 0) ? 'flex' : 'flex2', W / 2, pt, fs);
         break;
       }
       case 'count': {
