@@ -11,7 +11,7 @@ import { settings } from './app';
 
 export const T_LEVELS = ['EASY', 'NORMAL', 'HARD', 'BRUTAL', 'GODLIKE'];
 export const MULT = [1, 1.5, 2, 3];
-export const STAGES = 10;
+export const STAGES = 6; // 5 opponents + boss
 export const REG_BEST_OF = 3;
 export const BOSS_BEST_OF = 5;
 export const MAX_ROUNDS = (STAGES - 1) * Math.ceil(REG_BEST_OF / 2) + Math.ceil(BOSS_BEST_OF / 2); // 21
@@ -37,7 +37,7 @@ const TAUNTS = [
   'I BENCH PRESS FOR FUN. AND FOR TAXES.', "YOU'RE GONNA NEED A BIGGER PROTEIN SHAKE.", 'MY TRAPS HAVE TRAPS.',
   'I DO NOT SKIP LEG DAY. I SKIP REST DAYS.', 'PREPARE TO GET FLEXED ON.', 'I EAT CHICKEN FOR BREAKFAST. RAW. JOKING. MOSTLY.',
   'MY REFLEXES ARE OILED. SO IS MY BODY.', 'I TRAINED FOR THIS IN A MONTAGE.', 'YOUR TIMING IS AS WEAK AS YOUR CALVES.',
-  'TAP THIS, NERD.', 'I WILL PILEDRIVE YOUR MILLISECONDS.', 'FEEL THE BURN. THE TIMING BURN.',
+  'TAP THIS, NERD.', 'I WILL PILEDRIVE YOUR FACE.', 'FEEL THE BURN. THE TIMING BURN.',
 ];
 const BOSS_NICKS = ['THE MOUNTAIN', 'OMEGA BEEF', 'COLOSSUS', 'GIGAFLEX', 'THE PINNACLE', 'TITANUS', 'APEX PREDATOR', 'THE ABSOLUTE'];
 const BOSS_TAUNTS = ['I AM THE FINAL REP.', 'NOBODY HAS EVER SEEN ME BLINK.', 'MY BICEPS HAVE THEIR OWN WEATHER.', 'YOU CLIMBED ALL THIS WAY TO LOSE TO ME.'];
@@ -80,7 +80,8 @@ export function loadRun(): Run | null {
     const raw = localStorage.getItem(RUN_KEY);
     if (!raw) return null;
     const r = JSON.parse(raw) as Run;
-    return r && r.v === 1 ? r : null;
+    // runs saved under an older ladder length can't be resumed
+    return r && r.v === 1 && Array.isArray(r.seeds) && r.seeds.length === STAGES - 1 ? r : null;
   } catch {
     return null;
   }

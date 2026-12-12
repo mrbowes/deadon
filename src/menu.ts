@@ -1,4 +1,4 @@
-import { W, H, rect, text, textBlock, panel, wrap, versionTag } from './gfx';
+import { W, H, rect, text, textBlock, panel, wrap, versionTag, textWidth } from './gfx';
 import { Scene, settings, save, setScene, isTouch } from './app';
 import { sfx } from './audio';
 import { fx } from './fx';
@@ -74,9 +74,19 @@ export class HomeScene implements Scene {
       pedestal(this.px(i), top, fs === 2 ? 60 : 46, i === 0 ? PED_BLUE : PED_RED);
       const flex = now < this.flexUntil[i] || Math.floor(now / 1700 + i * 0.5) % 3 === 0;
       drawFighter(this.f[i], flex ? (Math.floor(now / 300) % 2 ? 'flex' : 'flex2') : 'idle', this.px(i), top, fs);
-      const ly = top - 62 * fs - 8;
-      text(`P${i + 1}`, this.px(i), ly - 10, { color: i === 0 ? '#00d5ff' : '#ff2e88', align: 'center', outline: '#140a1c' });
+      // labels stack upwards from just above the head: [full name] / nickname / PLAYER ONE
+      let ly = top - 62 * fs - 8;
+      if (fs === 2) {
+        const name = this.f[i].name;
+        const lines = textWidth(name) <= 104 ? [name] : name.split(' ');
+        for (let k = lines.length - 1; k >= 0; k--) {
+          text(lines[k], this.px(i), ly, { color: '#c9b8ff', align: 'center', outline: '#140a1c' });
+          ly -= 9;
+        }
+        ly -= 2;
+      }
       text(this.f[i].nick, this.px(i), ly, { color: '#ffffff', align: 'center', outline: '#140a1c' });
+      text(i === 0 ? 'PLAYER ONE' : 'PLAYER TWO', this.px(i), ly - 10, { color: i === 0 ? '#00d5ff' : '#ff2e88', align: 'center', outline: '#140a1c' });
     }
     for (let k = 5; k < 7; k++) this.btns[k].draw(now);
     versionTag();

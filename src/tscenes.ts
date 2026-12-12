@@ -65,14 +65,14 @@ function hearts(x: number, y: number, n: number, max: number) {
   }
 }
 
-function portrait(f: Fighter, x: number, y: number, dark = false) {
+function portrait(f: Fighter, x: number, y: number, dark = false, sc = 1) {
   const s = f.sprites.idle;
-  ctx.drawImage(s, SW / 2 - 14, 0, 28, 18, x, y, 28, 18);
+  ctx.drawImage(s, SW / 2 - 14, 0, 28, 18, x, y, 28 * sc, 18 * sc);
   if (dark) {
     ctx.globalAlpha = 0.85;
-    rect(x, y, 28, 18, '#07010f');
+    rect(x, y, 28 * sc, 18 * sc, '#07010f');
     ctx.globalAlpha = 1;
-    text('?', x + 14, y + 6, { color: '#ffc400', align: 'center' });
+    text('?', x + 14 * sc, y + 9 * sc - 3 * sc, { color: '#ffc400', align: 'center', scale: sc });
   }
 }
 
@@ -107,7 +107,7 @@ export class TournamentStartScene implements Scene {
       text(`STAGE ${r.stage + 1}/${STAGES} - ${T_LEVELS[r.level]} - ${fmt(scoreParts(r).total)} PTS`, W / 2, 50, { color: '#ffe600', align: 'center', outline: O });
       text('OR START A NEW RUN:', W / 2, 104, { color: '#8a7fa6', align: 'center', outline: O });
     } else {
-      text('9 OPPONENTS. 1 BOSS. NO MERCY.', W / 2, 46, { color: '#ffe600', align: 'center', outline: O });
+      text(`${STAGES - 1} OPPONENTS. 1 BOSS. NO MERCY.`, W / 2, 46, { color: '#ffe600', align: 'center', outline: O });
       text('CHOOSE YOUR DIFFICULTY', W / 2, 64, { color: '#ffffff', align: 'center', outline: O });
     }
     for (const b of this.btns) b.draw(now);
@@ -161,16 +161,20 @@ export class LadderScene implements Scene {
       const cur = i === run.stage;
       const border = cur ? (blink ? '#ffffff' : boss ? '#ffc400' : '#6dff3a') : boss ? '#8a6a00' : done ? '#3b2a66' : '#2a1a48';
       panel(6, y + 1, W - 12, rh - 2, cur ? '#2a1040' : '#140a24', border);
-      const py = y + Math.floor((rh - 18) / 2);
-      text(boss ? 'B' : String(i + 1), 18, py + 6, { color: boss ? '#ffc400' : '#8a7fa6', align: 'center' });
-      portrait(f, 28, py, boss && !cur && !done);
+      const ps = rh >= 46 ? 2 : 1;
+      const py = y + Math.floor((rh - 18 * ps) / 2);
+      const tx = 28 + 28 * ps + 6;
+      const ty = y + Math.floor(rh / 2) - 9;
+      text(boss ? 'B' : String(i + 1), 18, y + Math.floor(rh / 2) - 4, { color: boss ? '#ffc400' : '#8a7fa6', align: 'center' });
+      portrait(f, 28, py, boss && !cur && !done, ps);
       const name = boss && !cur && !done ? 'THE CHAMPION' : f.nick;
-      text(name, 62, py + 2, { color: done ? '#5a4a80' : boss ? 'gold' : '#ffffff' });
-      text(done ? 'BEATEN' : cur ? (boss ? 'TITLE FIGHT!' : 'NEXT UP!') : '', 62, py + 11, {
+      text(name, tx, ty, { color: done ? '#5a4a80' : boss ? 'gold' : '#ffffff' });
+      text(done ? 'BEATEN' : cur ? (boss ? 'TITLE FIGHT!' : 'NEXT UP!') : '', tx, ty + 10, {
         color: done ? '#6dff3a' : cur ? '#ffe600' : '#ff8fcf',
       });
       if (done) {
-        for (let k = 0; k < 16; k++) { rect(34 + k, py + 1 + k, 2, 1, '#e8202a'); rect(48 - k, py + 1 + k, 2, 1, '#e8202a'); }
+        const n = 16 * ps;
+        for (let k = 0; k < n; k++) { rect(28 + 6 * ps + k, py + ps + k, 2 * ps, ps, '#e8202a'); rect(28 + 6 * ps + n - k, py + ps + k, 2 * ps, ps, '#e8202a'); }
       }
       if (cur && blink) text('<', W - 14, py + 6, { color: '#ffe600' });
     }
