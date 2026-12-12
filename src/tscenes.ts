@@ -12,6 +12,7 @@ import {
   newRun, loadRun, saveRun, scoreParts, opponentFighter, opponentProfile, isBossStage,
   loadBoard, qualifies, addEntry, lastInitials, fmt,
 } from './tournament';
+import { fetchWorld, worldRank, submitScore, flushPending } from './online';
 
 const O = '#140a1c';
 
@@ -348,7 +349,7 @@ class TallyScene implements Scene {
     }
     text(`DEAD-ONS THIS RUN: ${this.run.deadOns}`, W / 2, 232, { color: '#ff8fcf', align: 'center', outline: O });
     if (this.done(e) && Math.floor(now / 300) % 2) {
-      text(qualifies(this.total) ? 'NEW HIGH SCORE! TAP' : 'TAP TO CONTINUE', W / 2, H - 24, { color: '#ffffff', scale: qualifies(this.total) ? 1 : 1, align: 'center', outline: O });
+      text(this.total > 0 ? 'TAP TO ENTER YOUR INITIALS' : 'TAP TO CONTINUE', W / 2, H - 24, { color: '#ffffff', align: 'center', outline: O });
     }
   }
   private done(e: number) { return this.step(e) >= this.lines.length + 2; }
@@ -360,7 +361,8 @@ class TallyScene implements Scene {
       this.shown = this.lines.length + 1;
       return;
     }
-    if (qualifies(this.total)) setScene(new InitialsScene(this.entry));
+    // any score counts on the world board, so always let them sign it
+    if (this.total > 0) setScene(new InitialsScene(this.entry));
     else setScene(new LeaderboardScene(-1));
   }
 }
@@ -389,12 +391,12 @@ class InitialsScene implements Scene {
   private done() {
     this.entry.name = this.letters.map((i) => ABC[i]).join('');
     const rank = addEntry(this.entry);
-    setScene(new LeaderboardScene(rank));
+    setScene(new LeaderboardScene(rank, this.entry, submitScore(this.entry)));
   }
   update() {}
   draw(now: number) {
     drawArena(now, { dim: 0.6 });
-    text('NEW HIGH SCORE!', W / 2, 20, { color: 'fire', scale: 2, align: 'center', outline: O });
+    text(qualifies(this.entry.score) ? 'NEW HIGH SCORE!' : 'SIGN THE BOARD', W / 2, 20, { color: 'fire', scale: 2, align: 'center', outline: O });
     text(fmt(this.entry.score), W / 2, 44, { color: 'gold', scale: 3, align: 'center', outline: O });
     text('ENTER YOUR INITIALS', W / 2, 80, { color: '#ffffff', align: 'center', outline: O });
     const cy = Math.round(H * 0.42);
@@ -419,41 +421,83 @@ class InitialsScene implements Scene {
 // ---------------- leaderboard ----------------
 export class LeaderboardScene implements Scene {
   btns: Btn[] = [];
-  board: Entry[] = [];
-  constructor(private highlight = -1) {}
+  tab: 'world' | 'device' = 'world';
+  local: Entry[] = [];
+  world: Entry[] | null = null;
+  worldErr = false;
+  rank = 0;
+  /** highlight = local top-10 index of a just-entered score; mine = that entry */
+  constructor(private highlight = -1, private mine?: Entry, private upload?: Promise<boolean>) {}
   enter() {
-    this.board = loadBoard().slice(0, 10);
-    this.btns = [new Btn(W / 2 - 60, H - 34, 120, 24, 'BACK', () => setScene(new HomeScene()), '#00d5ff', 2)];
-    if (this.highlight >= 0) {
+    this.local = loadBoard().slice(0, 10);
+    this.btns = [
+      new Btn(W / 2 - 60, H - 34, 120, 24, 'BACK', () => setScene(new HomeScene()), '#00d5ff', 2),
+      new Btn(10, 32, 96, 16, 'WORLD', () => (this.tab = 'world'), '#ffc400'),
+      new Btn(W - 106, 32, 96, 16, 'THIS DEVICE', () => (this.tab = 'device'), '#9b5cff'),
+    ];
+    if (this.highlight >= 0 || this.mine) {
       fx.confetti(W / 2, 60, 120, 0.4);
       sfx.sting();
+    }
+    this.loadWorld();
+  }
+  private async loadWorld() {
+    try {
+      if (this.upload) await this.upload;
+      else await flushPending();
+      this.world = await fetchWorld(10);
+      if (this.mine && this.mine.score > 0) this.rank = await worldRank(this.mine.score);
+    } catch (err) {
+      console.warn('world board unavailable', err);
+      this.worldErr = true;
     }
   }
   update() { sfx.startMusic(); }
   draw(now: number) {
     drawArena(now, { dim: 0.6 });
-    text('HIGH SCORES', W / 2, 10, { color: 'chrome', scale: 3, align: 'center', outline: O });
-    text('ON THIS DEVICE - ONLINE SOON', W / 2, 36, { color: '#8a7fa6', align: 'center', outline: O });
-    if (!this.board.length) {
-      textBlock('NO SCORES YET. WIN SOME ROUNDS IN THE TOURNAMENT TO GET ON THE BOARD!', W / 2, 120, 190, { color: '#ffe600', align: 'center', outline: O }, 12);
+    text('HIGH SCORES', W / 2, 8, { color: 'chrome', scale: 3, align: 'center', outline: O });
+    for (const b of this.btns) b.draw(now);
+    // active tab underline
+    const tb = this.tab === 'world' ? this.btns[1] : this.btns[2];
+    rect(tb.x + 4, tb.y + tb.h + 2, tb.w - 8, 2, '#ffffff');
+
+    let list: Entry[] = [];
+    let hiIdx = -1;
+    if (this.tab === 'device') {
+      list = this.local;
+      hiIdx = this.highlight;
+      if (!list.length) textBlock('NO SCORES ON THIS DEVICE YET. PLAY THE TOURNAMENT!', W / 2, 120, 190, { color: '#ffe600', align: 'center', outline: O }, 12);
+    } else if (this.worldErr) {
+      textBlock(`COULDN'T REACH THE WORLD BOARD. CHECK YOUR CONNECTION.${this.mine ? ' YOUR SCORE IS SAVED AND WILL UPLOAD LATER.' : ''}`, W / 2, 110, 190, { color: '#ff8fcf', align: 'center', outline: O }, 12);
+    } else if (!this.world) {
+      text('LOADING' + '.'.repeat(Math.floor(now / 300) % 4), W / 2, 120, { color: '#ffe600', scale: 2, align: 'center', outline: O });
+    } else {
+      list = this.world;
+      const m = this.mine;
+      if (m) hiIdx = list.findIndex((e) => e.name === m.name && e.score === Math.round(m.score) && e.level === m.level);
+      if (!list.length) textBlock('THE WORLD BOARD IS EMPTY. BE THE FIRST!', W / 2, 120, 190, { color: '#ffe600', align: 'center', outline: O }, 12);
     }
-    const rowH = Math.min(30, Math.floor((H - 100) / 10));
+
+    const top = 56;
+    const rowH = Math.min(30, Math.floor((H - top - 60) / 10));
     const medal = ['gold', 'chrome', '#ff9a1f'];
-    this.board.forEach((en, i) => {
-      const y = 50 + i * rowH;
-      const hi = i === this.highlight && Math.floor(now / 250) % 2 === 0;
+    list.forEach((en, i) => {
+      const y = top + i * rowH;
+      const hi = i === hiIdx && Math.floor(now / 250) % 2 === 0;
       panel(6, y, W - 12, rowH - 3, hi ? '#3a1a4a' : '#140a24', hi ? '#ffffff' : i < 3 ? '#ffc400' : '#3b2a66');
       const c = medal[i] ?? '#ffffff';
-      text(String(i + 1), 18, y + 5, { color: c, align: 'center' });
       const big = rowH >= 26;
+      text(String(i + 1), 18, y + 5, { color: c, align: 'center' });
       text(en.name, 30, y + (big ? 3 : 5), { color: c, scale: big ? 2 : 1 });
       text(fmt(en.score), W - 12, y + (big ? 6 : 5), { color: c, scale: big ? 2 : 1, align: 'right' });
       if (big) {
-        const tag = `${T_LEVELS[en.level]} ${en.stage >= STAGES ? 'CHAMP' : `ST${en.stage}`}${en.deadOns ? ` ${en.deadOns}X0MS` : ''}`;
+        const tag = `${T_LEVELS[en.level] ?? ''} ${en.stage >= STAGES ? 'CHAMP' : `ST${en.stage}`}${en.deadOns ? ` ${en.deadOns}X0MS` : ''}`;
         text(tag, 30, y + 18, { color: '#8a7fa6' });
       }
     });
-    for (const b of this.btns) b.draw(now);
+    if (this.tab === 'world' && this.mine && this.rank > 0) {
+      text(`YOUR WORLD RANK: #${this.rank}`, W / 2, H - 50, { color: '#6dff3a', align: 'center', outline: O });
+    }
   }
   tap(x: number, y: number, _t: number, key: boolean) {
     if (key) return this.btns[0].onTap();

@@ -113,3 +113,7 @@ import * as app from './app';
 import { CHALLENGES } from './challenges';
 import { makeFighter, drawFighter } from './fighter';
 (window as unknown as Record<string, unknown>).__deadon = { app, CHALLENGES, makeFighter, drawFighter, fx, ctx, sfx };
+
+// Upload any tournament scores that failed to send while offline.
+import { flushPending } from './online';
+setTimeout(() => flushPending().catch(() => {}), 3000);

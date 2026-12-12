@@ -9,7 +9,7 @@ Play: https://mrbowes.github.io/deadon/ (portrait, phone-first; Space bar works 
 - **Scoring:** only rounds you win in matches you win count. Each one is worth `1000 / (1 + (ms/22)^1.7)` points: 1,000 for a dead-on, ~800 at 10ms, ~450 at 25ms, ~200 at 50ms. A perfect run is 21 rounds = 21,000 base points.
 - +500 per flawless match, −2,000 per continue used (3 continues, 10-second arcade countdown), then the difficulty multiplier.
 - Runs autosave after each match; choose TOURNAMENT → RESUME RUN to carry on.
-- Finish (or game over) → score tally → 3-letter initials if you make the top 10 → leaderboard (currently stored on this device; see `src/tournament.ts`, `Entry`).
+- Finish (or game over) → score tally → 3-letter initials if you make the top 10 → leaderboard. The board has WORLD (Firebase Firestore, `src/online.ts`) and THIS DEVICE tabs; scores that fail to upload are queued and retried.
 
 ## Gameplay
 - **Quick Match** vs one of 8 CPU athletes, or **2 players** taking turns on one device
@@ -68,4 +68,4 @@ Pushing to `main` deploys to GitHub Pages via `.github/workflows/deploy.yml`.
 | `src/gfx.ts`, `src/font.ts` | Pixel primitives and 5×7 bitmap font |
 
 ## Future ideas
-Customizable outfits · online leaderboard (Firebase) · online matches
+Customizable outfits · online matches · App Check / server-side score verification
