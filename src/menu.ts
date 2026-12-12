@@ -1,4 +1,4 @@
-import { W, H, rect, text, textBlock, panel, wrap } from './gfx';
+import { W, H, rect, text, textBlock, panel, wrap, versionTag } from './gfx';
 import { Scene, settings, save, setScene, isTouch } from './app';
 import { sfx } from './audio';
 import { fx } from './fx';
@@ -79,7 +79,7 @@ export class HomeScene implements Scene {
       text(this.f[i].nick, this.px(i), ly, { color: '#ffffff', align: 'center', outline: '#140a1c' });
     }
     for (let k = 5; k < 7; k++) this.btns[k].draw(now);
-    text('V0.1', W - 3, H - 9, { color: '#3b2a66', align: 'right' });
+    versionTag();
   }
 
   tap(x: number, y: number, _t: number, key: boolean) {
@@ -128,6 +128,7 @@ export class SettingsScene implements Scene {
     for (const b of this.btns) b.draw(now);
     text(`AUDIO: ${sfx.state.toUpperCase()}${settings.sound ? '' : ' (SOUND OFF)'}`, W / 2, 30, { color: sfx.state === 'running' ? '#6dff3a' : '#ff3b1f', align: 'center' });
     const y = 44 + 10 * 24 + 34;
+    versionTag();
     if (settings.overkill) textBlock("OVERKILL: THE LOSER EXPLODES INTO CARTOON GORE. YOU'VE BEEN WARNED.", W / 2, y, 196, { color: '#ff3b1f', align: 'center' }, 9);
   }
   tap(x: number, y: number, _t: number, key: boolean) {

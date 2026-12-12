@@ -219,3 +219,8 @@ export function skull(cx: number, cy: number, s = 1) {
       else if (ch === 'o') rect(x0 + x * s, y0 + y * s, s, s, '#1a0a1f');
     }
 }
+
+/** Version label, bottom-right corner. */
+export function versionTag() {
+  text(`V${__APP_VERSION__}`, W - 3, H - 10, { color: '#c9b8ff', align: 'right', outline: '#140a1c' });
+}

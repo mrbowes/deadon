@@ -1,6 +1,6 @@
 {
   "name": "deadon",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "DEAD ON - precision tap arcade game",
   "scripts": {
     "dev": "vite --host",
