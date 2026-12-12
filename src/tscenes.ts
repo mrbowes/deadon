@@ -89,7 +89,7 @@ export class TournamentStartScene implements Scene {
     }
     const cols = ['#6dff3a', '#00d5ff', '#ff9a1f', '#e8202a'];
     for (let lv = 0; lv < 4; lv++) {
-      this.btns.push(new Btn(bx, y, bw, 22, `${T_LEVELS[lv]}  X${MULT[lv]}`, () => {
+      this.btns.push(new Btn(bx, y, bw, 22, T_LEVELS[lv], () => {
         const r = newRun(lv);
         saveRun(r);
         setScene(new LadderScene(r, false, true));
