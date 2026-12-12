@@ -28,24 +28,11 @@ export class HomeScene implements Scene {
       new Btn(bx, 142, bw, 22, 'SETTINGS', () => setScene(new SettingsScene()), '#9b5cff'),
       new Btn(0, 0, 44, 14, 'REROLL', () => this.reroll(0), '#ffe600'),
       new Btn(0, 0, 44, 14, 'REROLL', () => this.reroll(1), '#ffe600'),
-      new Btn(0, 0, 44, 14, '', () => this.cycleGender(0), '#ff8fcf'),
-      new Btn(0, 0, 44, 14, '', () => this.cycleGender(1), '#ff8fcf'),
     ];
   }
 
   private make(i: number) {
-    return makeFighter(i === 0 ? settings.p1Seed : settings.p2Seed, { gender: i === 0 ? settings.p1Gender : settings.p2Gender });
-  }
-
-  private cycleGender(i: number) {
-    const key = i === 0 ? 'p1Gender' : 'p2Gender';
-    const order = ['any', 'f', 'm'] as const;
-    settings[key] = order[(order.indexOf(settings[key]) + 1) % 3];
-    save();
-    this.f[i] = this.make(i);
-    this.flexUntil[i] = performance.now() + 1000;
-    fx.smoke(this.px(i), H - 100, 10);
-    sfx.tone(300, 0.2, 'square', 0.1, 0, 600);
+    return makeFighter(i === 0 ? settings.p1Seed : settings.p2Seed);
   }
 
   private reroll(i: number) {
@@ -70,13 +57,6 @@ export class HomeScene implements Scene {
     this.btns[3].x = this.px(0) - 22;
     this.btns[4].x = this.px(1) - 22;
     this.btns[3].y = this.btns[4].y = top + 18;
-    const lab = { any: 'RANDOM', f: 'FEMALE', m: 'MALE' };
-    for (let i = 0; i < 2; i++) {
-      const b = this.btns[5 + i];
-      b.x = this.px(i) - 22;
-      b.y = top + 36;
-      b.label = lab[i === 0 ? settings.p1Gender : settings.p2Gender];
-    }
   }
 
   draw(now: number) {
@@ -95,7 +75,7 @@ export class HomeScene implements Scene {
       text(`P${i + 1}`, this.px(i), ly - 10, { color: i === 0 ? '#00d5ff' : '#ff2e88', align: 'center', outline: '#140a1c' });
       text(this.f[i].nick, this.px(i), ly, { color: '#ffffff', align: 'center', outline: '#140a1c' });
     }
-    for (let k = 3; k < 7; k++) this.btns[k].draw(now);
+    for (let k = 3; k < 5; k++) this.btns[k].draw(now);
     text('V0.1', W - 3, H - 9, { color: '#3b2a66', align: 'right' });
   }
 

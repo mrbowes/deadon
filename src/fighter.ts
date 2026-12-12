@@ -52,7 +52,7 @@ export interface Look {
 export type Gender = 'any' | 'f' | 'm';
 
 export function randomLook(r: RNG, gender: Gender = 'any'): Look {
-  const roll = r() < 0.4; // always consume one roll so a seed keeps its other traits
+  const roll = r() < 0.5; // always consume one roll so a seed keeps its other traits
   const female = gender === 'any' ? roll : gender === 'f';
   const hair = pick<HairStyle>(r, female ? ['rocker', 'ponytail', 'perm', 'mohawk', 'rocker', 'ponytail'] : ['flattop', 'mullet', 'mohawk', 'bald', 'rocker', 'perm', 'mullet', 'flattop']);
   const hairColor = hair === 'mohawk' && r() < 0.6 ? pick(r, PUNK) : pick(r, HAIRC);

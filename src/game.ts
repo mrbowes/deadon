@@ -52,13 +52,13 @@ export class GameScene implements Scene {
   btns: Btn[] = [];
 
   constructor(public mode: 'solo' | 'duo', ai?: AIProfile) {
-    const p1 = makeFighter(settings.p1Seed, { gender: settings.p1Gender });
+    const p1 = makeFighter(settings.p1Seed);
     let p2: Fighter;
     let opp: AIProfile | null = null;
     if (mode === 'solo') {
       opp = ai ?? pickAI(settings.ai);
       p2 = makeFighter(hashStr(opp.nick), { nick: opp.nick, name: opp.name, look: opp.look });
-    } else p2 = makeFighter(settings.p2Seed, { gender: settings.p2Gender });
+    } else p2 = makeFighter(settings.p2Seed);
     this.slots = [
       { f: p1, ai: null, tag: mode === 'solo' ? 'YOU' : 'P1', wins: 0, total: 0, ped: PED_BLUE, color: '#00d5ff', grad: 'ice' },
       { f: p2, ai: opp, tag: mode === 'solo' ? 'CPU' : 'P2', wins: 0, total: 0, ped: PED_RED, color: '#ff2e88', grad: 'neon' },
