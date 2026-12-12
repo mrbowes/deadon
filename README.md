@@ -4,8 +4,15 @@
 
 Play: https://mrbowes.github.io/deadon/ (portrait, phone-first; Space bar works on desktop)
 
+## Tournament (main single-player mode)
+- Pick a difficulty (Easy ×1, Normal ×1.5, Hard ×2, Brutal ×3), then climb **the ladder**: 9 random opponents (best of 3, getting sharper as you climb), then a **boss** one level above your difficulty (best of 5; Brutal's boss is GODLIKE).
+- **Scoring:** only rounds you win in matches you win count. Each one is worth `1000 / (1 + (ms/22)^1.7)` points: 1,000 for a dead-on, ~800 at 10ms, ~450 at 25ms, ~200 at 50ms. A perfect run is 21 rounds = 21,000 base points.
+- +500 per flawless match, −2,000 per continue used (3 continues, 10-second arcade countdown), then the difficulty multiplier.
+- Runs autosave after each match; choose TOURNAMENT → RESUME RUN to carry on.
+- Finish (or game over) → score tally → 3-letter initials if you make the top 10 → leaderboard (currently stored on this device; see `src/tournament.ts`, `Entry`).
+
 ## Gameplay
-- **Solo vs CPU** (8 CPU athletes across Easy / Normal / Hard / Brutal) or **2 players** taking turns on one device
+- **Quick Match** vs one of 8 CPU athletes, or **2 players** taking turns on one device
 - Each round is a random challenge. You get **one tap**. Your score is how many ms early or late you tapped.
 - Tapping during the 3-2-1 countdown is a **false start**: you lose the round.
 - In 2-player mode both players get the identical challenge (same seed), and scores stay hidden until both have tapped.
@@ -56,7 +63,9 @@ Pushing to `main` deploys to GitHub Pages via `.github/workflows/deploy.yml`.
 | `src/fx.ts` | Particles, confetti, fireworks, foam fingers, gore + drips |
 | `src/arena.ts` | Arena backdrop, crowd, spotlights, pedestals |
 | `src/menu.ts` | Home and settings screens |
+| `src/tournament.ts` | Tournament run state, opponents, scoring, local leaderboard storage |
+| `src/tscenes.ts` | Tournament screens: difficulty, ladder, boss intro, continue, tally, initials, leaderboard |
 | `src/gfx.ts`, `src/font.ts` | Pixel primitives and 5×7 bitmap font |
 
 ## Future ideas
-Customizable outfits · leaderboard · online matches
+Customizable outfits · online leaderboard (Firebase) · online matches

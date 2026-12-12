@@ -8,6 +8,7 @@ import { randSeed } from './rng';
 import { Btn, tapButtons } from './ui';
 import { GameScene } from './game';
 import { LEVELS } from './ai';
+import { TournamentStartScene, LeaderboardScene } from './tscenes';
 
 function startMatch(mode: 'solo' | 'duo') {
   setScene(new GameScene(mode));
@@ -23,9 +24,11 @@ export class HomeScene implements Scene {
     this.f = [0, 1].map((i) => this.make(i));
     const bw = 150, bx = (W - bw) / 2;
     this.btns = [
-      new Btn(bx, 86, bw, 22, 'SOLO VS CPU', () => startMatch('solo'), '#00d5ff'),
-      new Btn(bx, 114, bw, 22, '2 PLAYERS', () => startMatch('duo'), '#ff2e88'),
-      new Btn(bx, 142, bw, 22, 'SETTINGS', () => setScene(new SettingsScene()), '#9b5cff'),
+      new Btn(bx, 82, bw, 24, 'TOURNAMENT', () => setScene(new TournamentStartScene()), '#ffc400', 2),
+      new Btn(bx, 111, bw, 20, 'QUICK MATCH', () => startMatch('solo'), '#00d5ff'),
+      new Btn(bx, 135, bw, 20, '2 PLAYERS', () => startMatch('duo'), '#ff2e88'),
+      new Btn(bx, 159, bw, 20, 'LEADERBOARD', () => setScene(new LeaderboardScene()), '#6dff3a'),
+      new Btn(bx, 183, bw, 20, 'SETTINGS', () => setScene(new SettingsScene()), '#9b5cff'),
       new Btn(0, 0, 44, 14, 'REROLL', () => this.reroll(0), '#ffe600'),
       new Btn(0, 0, 44, 14, 'REROLL', () => this.reroll(1), '#ffe600'),
     ];
@@ -54,9 +57,9 @@ export class HomeScene implements Scene {
   update() {
     sfx.startMusic(); // idempotent; waits until audio is unlocked
     const top = H - 66;
-    this.btns[3].x = this.px(0) - 22;
-    this.btns[4].x = this.px(1) - 22;
-    this.btns[3].y = this.btns[4].y = top + 18;
+    this.btns[5].x = this.px(0) - 22;
+    this.btns[6].x = this.px(1) - 22;
+    this.btns[5].y = this.btns[6].y = top + 18;
   }
 
   draw(now: number) {
@@ -75,13 +78,13 @@ export class HomeScene implements Scene {
       text(`P${i + 1}`, this.px(i), ly - 10, { color: i === 0 ? '#00d5ff' : '#ff2e88', align: 'center', outline: '#140a1c' });
       text(this.f[i].nick, this.px(i), ly, { color: '#ffffff', align: 'center', outline: '#140a1c' });
     }
-    for (let k = 3; k < 5; k++) this.btns[k].draw(now);
+    for (let k = 5; k < 7; k++) this.btns[k].draw(now);
     text('V0.1', W - 3, H - 9, { color: '#3b2a66', align: 'right' });
   }
 
   tap(x: number, y: number, _t: number, key: boolean) {
     const now = performance.now();
-    if (key) return startMatch('solo');
+    if (key) return setScene(new TournamentStartScene());
     if (tapButtons(this.btns, x, y, now)) return;
     for (let i = 0; i < 2; i++) {
       if (Math.abs(x - this.px(i)) < 34 && y > H - 200 && y < H - 66) {

@@ -67,6 +67,15 @@ for (const ev of ['touchstart', 'touchmove', 'gesturestart', 'dblclick', 'contex
 // ---------- loop ----------
 let last = performance.now();
 function frame(now: number) {
+  // Always schedule the next frame first so one bad frame can never freeze the game.
+  requestAnimationFrame(frame);
+  try {
+    step(now);
+  } catch (err) {
+    console.error(err);
+  }
+}
+function step(now: number) {
   const dt = Math.min(50, now - last);
   last = now;
   const s = getScene();
@@ -89,7 +98,6 @@ function frame(now: number) {
     text('YOUR PHONE', W / 2, H / 2, { color: 'chrome', scale: 3, align: 'center' });
     text('PORTRAIT ONLY, CHAMP', W / 2, H / 2 + 34, { color: '#ffe600', align: 'center' });
   }
-  requestAnimationFrame(frame);
 }
 
 setScene(new HomeScene());

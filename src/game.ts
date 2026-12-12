@@ -9,6 +9,20 @@ import { AIProfile, Result, aiPlay, pickAI, score, tier, errLabel } from './ai';
 import { mulberry32, randSeed, hashStr } from './rng';
 import { Btn, tapButtons } from './ui';
 import { HomeScene } from './menu';
+import { pointsFor } from './tournament';
+
+export interface MatchReport {
+  won: boolean;
+  roundPts: number[]; // points for each round the player won
+  flawless: boolean;
+  deadOns: number;
+}
+export interface MatchOpts {
+  opp?: Fighter;
+  bestOf?: number;
+  banner?: string;
+  onEnd?: (r: MatchReport) => void;
+}
 
 type Phase = 'vs' | 'ready' | 'count' | 'play' | 'locked' | 'reveal' | 'celebrate';
 
@@ -51,19 +65,25 @@ export class GameScene implements Scene {
   lastFw = 0;
   btns: Btn[] = [];
 
-  constructor(public mode: 'solo' | 'duo', ai?: AIProfile) {
+  bestOf: number;
+  roundPts: number[] = [];
+  lastPts = 0;
+  deadOns = 0;
+
+  constructor(public mode: 'solo' | 'duo', ai?: AIProfile, public opts: MatchOpts = {}) {
     const p1 = makeFighter(settings.p1Seed);
     let p2: Fighter;
     let opp: AIProfile | null = null;
     if (mode === 'solo') {
       opp = ai ?? pickAI(settings.ai);
-      p2 = makeFighter(hashStr(opp.nick), { nick: opp.nick, name: opp.name, look: opp.look });
+      p2 = opts.opp ?? makeFighter(hashStr(opp.nick), { nick: opp.nick, name: opp.name, look: opp.look });
     } else p2 = makeFighter(settings.p2Seed);
+    this.bestOf = opts.bestOf ?? settings.bestOf;
     this.slots = [
       { f: p1, ai: null, tag: mode === 'solo' ? 'YOU' : 'P1', wins: 0, total: 0, ped: PED_BLUE, color: '#00d5ff', grad: 'ice' },
       { f: p2, ai: opp, tag: mode === 'solo' ? 'CPU' : 'P2', wins: 0, total: 0, ped: PED_RED, color: '#ff2e88', grad: 'neon' },
     ];
-    this.firstTo = Math.ceil(settings.bestOf / 2);
+    this.firstTo = Math.ceil(this.bestOf / 2);
     this.btns = [
       new Btn(14, 0, 90, 22, 'REMATCH', () => setScene(new GameScene(this.mode, this.slots[1].ai ?? undefined)), '#6dff3a'),
       new Btn(W - 104, 0, 90, 22, 'MENU', () => setScene(new HomeScene()), '#00d5ff'),
@@ -172,10 +192,16 @@ export class GameScene implements Scene {
     this.slots[0].total += s0;
     this.slots[1].total += s1;
     if (this.roundWinner >= 0) this.slots[this.roundWinner].wins++;
+    if (this.isDeadOn(0)) this.deadOns++;
+    this.lastPts = 0;
+    if (this.roundWinner === 0 && this.results[0]!.kind === 'hit') {
+      this.lastPts = pointsFor(s0);
+      this.roundPts.push(this.lastPts);
+    }
     const [a, b] = this.slots;
     if (a.wins >= this.firstTo) this.matchWinner = 0;
     else if (b.wins >= this.firstTo) this.matchWinner = 1;
-    else if (this.round >= settings.bestOf * 2) {
+    else if (this.round >= this.bestOf * 2) {
       this.matchWinner = a.wins !== b.wins ? (a.wins > b.wins ? 0 : 1) : a.total <= b.total ? 0 : 1;
     }
   }
@@ -214,6 +240,7 @@ export class GameScene implements Scene {
         fx.confetti(wx, top - 50, 90, 0.32);
         fx.sparks(wx, top - 40, 30);
         fx.pop('+1', wx, top - 92, 'gold', 2);
+        if (this.opts.onEnd && w === 0) fx.pop(`+${this.lastPts} PTS`, W / 2, 214, 'gold', 2, 1800);
         fx.hit(3);
         sfx.sting();
         sfx.crowd(2, 0.25);
@@ -312,6 +339,12 @@ export class GameScene implements Scene {
             const pool = settings.overkill && Math.random() < 0.6 ? GORE_QUIPS : QUIPS;
             this.quip = pool[Math.floor(Math.random() * pool.length)];
             fx.clear();
+            if (this.opts.onEnd) {
+              const rep: MatchReport = { won: this.matchWinner === 0, roundPts: this.roundPts, flawless: this.slots[1].wins === 0, deadOns: this.deadOns };
+              const done = this.opts.onEnd;
+              this.btns = [new Btn(W / 2 - 60, 0, 120, 24, rep.won ? 'NEXT >' : 'CONTINUE', () => done(rep), rep.won ? '#6dff3a' : '#ffe600', 2)];
+              this.btns[0].visible = false;
+            }
             this.set('celebrate', now);
           } else this.startRound(now);
         }
@@ -354,7 +387,7 @@ export class GameScene implements Scene {
         drawArena(now, { spots: 0.12, dim: 0.3 });
         rect(0, 14, W, 156, 'rgba(7,1,15,0.55)');
         const [a, b] = this.slots;
-        text("TONIGHT'S MAIN EVENT", W / 2, 22, { color: '#ffe600', align: 'center', outline: '#140a1c' });
+        text(this.opts.banner ?? "TONIGHT'S MAIN EVENT", W / 2, 22, { color: '#ffe600', align: 'center', outline: '#140a1c' });
         text(a.f.nick, W / 2, 36, { color: 'ice', scale: 2, align: 'center', outline: '#140a1c' });
         text(a.f.name, W / 2, 53, { color: '#8ad8ff', align: 'center', outline: '#140a1c' });
         const vs = 1 + (Math.floor(now / 120) % 2);
