@@ -34,7 +34,7 @@ Play: https://mrbowes.github.io/deadon/ (portrait, phone-first; Space bar works 
 | Joust Swing | Pugil stick pendulum smacks an opponent's head |
 
 ### Settings
-Overkill mode (loser explodes into cartoon gore that splatters the screen), CPU level, match length, challenge tips (shown in the next-event preview), sound, music, announcer (browser speech), vibration (Android only).
+Overkill mode (loser explodes into cartoon gore that splatters the screen), CPU level, match length, sound, music, announcer (browser speech), vibration (Android only).
 
 ## Tech
 - Vite + TypeScript, plain HTML canvas, no runtime dependencies

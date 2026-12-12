@@ -422,7 +422,7 @@ export class GameScene implements Scene {
         text(this.def.name, W / 2, py + 16, { color: 'chrome', scale: 2, align: 'center', outline: '#140a1c' });
         rect(16, py + 36, 44, 44, '#0b0221');
         this.def.icon(38, py + 58);
-        if (settings.tips) textBlock(this.def.tip, 68, py + 38, W - 84, { color: '#ffe600' }, 10);
+        textBlock(this.def.tip, 68, py + 38, W - 84, { color: '#ffe600' }, 10);
         text(s.f.nick, W / 2, py + 94, { color: s.grad, scale: 2, align: 'center', outline: '#140a1c' });
         if (e > 450 && blink) text('TAP WHEN READY', W / 2, py + 114, { color: '#ffffff', align: 'center', outline: '#140a1c' });
         const pt = H - 58;

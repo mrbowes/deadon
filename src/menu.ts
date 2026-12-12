@@ -110,7 +110,6 @@ export class SettingsScene implements Scene {
       }, '#e8202a'],
       [`CPU LEVEL: ${LEVELS[settings.ai]}`, () => (settings.ai = (settings.ai + 1) % LEVELS.length)],
       [`MATCH: BEST OF ${settings.bestOf}`, () => (settings.bestOf = settings.bestOf === 3 ? 5 : settings.bestOf === 5 ? 7 : 3)],
-      [`CHALLENGE TIPS: ${onOff(settings.tips)}`, () => (settings.tips = !settings.tips)],
       [`SOUND: ${onOff(settings.sound)}`, () => { settings.sound = !settings.sound; sfx.syncMusic(); }],
       [`MUSIC: ${onOff(settings.music)}`, () => { settings.music = !settings.music; sfx.syncMusic(); }],
       [`ANNOUNCER: ${onOff(settings.announcer)}`, () => { settings.announcer = !settings.announcer; if (settings.announcer) sfx.announce('Dead on!'); }],
