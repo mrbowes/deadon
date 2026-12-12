@@ -26,7 +26,7 @@ export class HomeScene implements Scene {
     this.btns = [
       new Btn(bx, 82, bw, 24, 'TOURNAMENT', () => setScene(new TournamentStartScene()), '#ffc400', 2),
       new Btn(bx, 111, bw, 20, 'QUICK MATCH', () => startMatch('solo'), '#00d5ff'),
-      new Btn(bx, 135, bw, 20, '2 PLAYERS', () => startMatch('duo'), '#ff2e88'),
+      new Btn(bx, 135, bw, 20, 'TWO PLAYERS (LOCAL)', () => startMatch('duo'), '#ff2e88'),
       new Btn(bx, 159, bw, 20, 'LEADERBOARD', () => setScene(new LeaderboardScene()), '#6dff3a'),
       new Btn(bx, 183, bw, 20, 'SETTINGS', () => setScene(new SettingsScene()), '#9b5cff'),
       new Btn(0, 0, 44, 14, 'REROLL', () => this.reroll(0), '#ffe600'),
