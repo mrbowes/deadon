@@ -18,8 +18,13 @@ export interface ChallengeDef {
   name: string;
   tip: string;
   create(r: RNG): ChallengeInst;
-  /** Small picture for the "next event" preview, centred on (cx, cy), about 40px. */
-  icon(cx: number, cy: number): void;
+  /**
+   * Animated "how to get dead on" demo for the next-event preview, centred on
+   * (cx, cy), about 40px. t runs 0..demoHit ms; at demoHit the indicator is
+   * exactly on target (the caller then freezes it and shows the tap).
+   */
+  icon(cx: number, cy: number, t: number): void;
+  demoHit: number;
 }
 
 const TAU = Math.PI * 2;
@@ -121,12 +126,13 @@ const spin: ChallengeDef = {
     const targets = crossings((t) => wrapPi(ang(t) - th), duration, true).filter((t) => t > 250);
     return { duration, targets, draw(t) { const cx = W / 2, cy = CY(); dial(cx, cy, R, th, HOT); blade(cx, cy, R, ang(t)); } };
   },
-  icon(cx, cy) {
+  demoHit: 1500,
+  icon(cx, cy, t) {
+    const at = 0.7, a = at - 5.2 * (1500 - t) / 1000;
     ring(cx, cy, 13, 16, TRACK);
-    for (let a = 0.6; a <= 0.85; a += 0.03) for (let k = 13; k <= 16; k++) px(cx + Math.cos(a) * k, cy + Math.sin(a) * k, HOT);
-    line(cx, cy, cx + 10, cy - 10, CHROME, 2);
+    for (let k = at - 0.12; k <= at + 0.12; k += 0.03) for (let r = 13; r <= 16; r++) px(cx + Math.cos(k) * r, cy + Math.sin(k) * r, HOT);
+    line(cx, cy, cx + Math.cos(a) * 15, cy + Math.sin(a) * 15, CHROME, 2);
     disc(cx, cy, 3, '#ff6a00');
-    text('>>', cx, cy + 20, { color: YEL, align: 'center' });
   },
 };
 
@@ -151,12 +157,16 @@ const reverse: ChallengeDef = {
       },
     };
   },
-  icon(cx, cy) {
+  demoHit: 1600,
+  icon(cx, cy, t) {
+    const at = 2.3, w1 = 4.5, w2 = 5.5, flip = 0.8, s = t / 1000;
+    const a0 = at - (w1 * flip - w2 * (1.6 - flip));
+    const a = s < flip ? a0 + w1 * s : a0 + w1 * flip - w2 * (s - flip);
     ring(cx, cy, 13, 16, TRACK);
-    for (let a = 2.2; a <= 2.45; a += 0.03) for (let k = 13; k <= 16; k++) px(cx + Math.cos(a) * k, cy + Math.sin(a) * k, '#00d5ff');
-    line(cx, cy, cx + 10, cy - 10, CHROME, 2);
+    for (let k = at - 0.12; k <= at + 0.12; k += 0.03) for (let r = 13; r <= 16; r++) px(cx + Math.cos(k) * r, cy + Math.sin(k) * r, '#00d5ff');
+    line(cx, cy, cx + Math.cos(a) * 15, cy + Math.sin(a) * 15, CHROME, 2);
     disc(cx, cy, 3, '#ff6a00');
-    text('<>', cx, cy + 20, { color: YEL, align: 'center' });
+    text(s < flip ? '>' : '<', cx, cy + 12, { color: YEL, align: 'center' });
   },
 };
 
@@ -170,11 +180,12 @@ const sweep: ChallengeDef = {
       draw(t) { const cy = CY(); trackH(cy, ut); indicatorV(X0 + (X1 - X0) * u(t), cy); text('ONE SHOT', W / 2, cy + 22, { color: TICK, align: 'center' }); },
     };
   },
-  icon(cx, cy) {
+  demoHit: 1300,
+  icon(cx, cy, t) {
+    const tx = cx + 9, x = cx - 17 + (tx - (cx - 17)) * (t / 1300);
     rect(cx - 18, cy - 3, 36, 6, TRACK);
-    rect(cx + 8, cy - 5, 2, 10, HOT);
-    rect(cx - 8, cy - 9, 3, 18, CHROME);
-    text('>', cx + 14, cy + 9, { color: YEL });
+    rect(tx - 1, cy - 5, 3, 10, HOT);
+    rect(Math.round(x) - 1, cy - 9, 3, 18, CHROME);
   },
 };
 
@@ -209,12 +220,15 @@ const pingpong: ChallengeDef = {
       },
     };
   },
-  icon(cx, cy) {
+  demoHit: 1700,
+  icon(cx, cy, t) {
+    const L = cx - 16, R = cx + 16, tx = cx - 4;
+    // right in 900ms, then back to the target
+    const x = t < 900 ? L + (R - L) * (t / 900) : R - (R - tx) * ((t - 900) / 800);
     rect(cx - 18, cy - 3, 36, 6, TRACK);
     rect(cx - 21, cy - 6, 2, 12, HOT); rect(cx + 19, cy - 6, 2, 12, HOT);
-    rect(cx - 1, cy - 2, 2, 4, HOT);
-    rect(cx + 6, cy - 9, 3, 18, CHROME);
-    text('<>', cx, cy + 11, { color: YEL, align: 'center' });
+    rect(tx - 1, cy - 5, 3, 10, HOT);
+    rect(Math.round(x) - 1, cy - 9, 3, 18, CHROME);
   },
 };
 
@@ -236,12 +250,14 @@ const vanish: ChallengeDef = {
       },
     };
   },
-  icon(cx, cy) {
+  demoHit: 1400,
+  icon(cx, cy, t) {
+    const tx = cx + 11, x = cx - 17 + (tx - (cx - 17)) * (t / 1400);
     rect(cx - 18, cy - 3, 36, 6, TRACK);
-    for (let y = cy - 3; y < cy + 3; y++) for (let x = cx; x < cx + 18; x++) if ((x + y) % 2 === 0) px(x, y, DARK);
-    rect(cx + 11, cy - 5, 2, 10, HOT);
-    rect(cx - 10, cy - 9, 3, 18, CHROME);
-    text('?', cx + 6, cy - 16, { color: '#9b5cff' });
+    for (let y = cy - 3; y < cy + 3; y++) for (let xx = cx; xx < cx + 18; xx++) if ((xx + y) % 2 === 0) px(xx, y, DARK);
+    rect(tx - 1, cy - 5, 3, 10, HOT);
+    if (x < cx || t >= 1400) rect(Math.round(x) - 1, cy - 9, 3, 18, CHROME);
+    else text('?', cx + 4, cy - 17, { color: '#9b5cff' });
   },
 };
 
@@ -264,10 +280,11 @@ const shrink: ChallengeDef = {
       },
     };
   },
-  icon(cx, cy) {
+  demoHit: 1400,
+  icon(cx, cy, t) {
+    const r = 18 - 10 * (t / 1400);
     dotCircle(cx, cy, 8, HOT, 0.2);
-    ring(cx, cy, 15, 17, CHROME);
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { px(cx + dx * 12, cy + dy * 12, YEL); px(cx + dx * 11, cy + dy * 11, YEL); }
+    ring(cx, cy, r - 1, r + 1, CHROME);
     skull(cx, cy);
   },
 };
@@ -292,10 +309,13 @@ const clock: ChallengeDef = {
       },
     };
   },
-  icon(cx, cy) {
-    rect(cx - 19, cy - 9, 38, 18, DARK);
-    rect(cx - 18, cy - 8, 36, 16, '#061a0c');
-    text('?.??', cx, cy - 3, { color: '#6dff3a', align: 'center' });
+  demoHit: 1500,
+  icon(cx, cy, t) {
+    text('1.50', cx, cy - 18, { color: HOT, align: 'center' });
+    rect(cx - 19, cy - 8, 38, 17, DARK);
+    rect(cx - 18, cy - 7, 36, 15, '#061a0c');
+    const shown = t < 600 || t >= 1500;
+    text(shown ? (t / 1000).toFixed(2) : '?.??', cx, cy - 3, { color: shown ? '#6dff3a' : '#1f5a22', align: 'center' });
   },
 };
 
@@ -334,12 +354,14 @@ const power: ChallengeDef = {
       },
     };
   },
-  icon(cx, cy) {
+  demoHit: 1200,
+  icon(cx, cy, t) {
+    const lineY = cy - 10, bottom = cy + 17;
+    const fill = Math.round((bottom - lineY) * Math.pow(t / 1200, 1.6));
     rect(cx - 5, cy - 18, 10, 36, DARK);
-    rect(cx - 4, cy + 2, 8, 15, '#6dff3a');
-    rect(cx - 4, cy - 6, 8, 8, YEL);
-    rect(cx - 9, cy - 10, 18, 2, HOT);
-    rect(cx - 14, cy - 8, 28, 2, '#c0c0c0');
+    for (let i = 0; i < fill; i++) rect(cx - 4, bottom - i, 8, 1, i < 12 ? '#6dff3a' : i < 22 ? YEL : '#ff3b1f');
+    rect(cx - 9, lineY, 18, 2, HOT);
+    rect(cx - 14, bottom - fill - 2, 28, 2, '#c0c0c0');
   },
 };
 
@@ -368,11 +390,16 @@ const drop: ChallengeDef = {
       },
     };
   },
-  icon(cx, cy) {
-    rect(cx - 7, cy - 9, 14, 2, '#c0c0c0');
-    rect(cx - 11, cy - 13, 4, 10, '#55556a'); rect(cx + 7, cy - 13, 4, 10, '#55556a');
-    for (let x = cx - 18; x < cx + 18; x += 4) rect(x, cy + 8, 2, 1, HOT);
-    text('V', cx, cy - 2, { color: YEL, align: 'center' });
+  demoHit: 1300,
+  icon(cx, cy, t) {
+    const lineY = cy + 9, y0 = cy - 16, wait = 500;
+    const p = t < wait ? 0 : (t - wait) / 800;
+    const y = y0 + (lineY - y0) * p * p;
+    if (t < wait) rect(cx, cy - 22, 1, 6, '#c8b48a');
+    for (let x = cx - 18; x < cx + 18; x += 4) rect(x, lineY, 2, 1, HOT);
+    const iy = Math.round(y);
+    rect(cx - 7, iy - 1, 14, 2, '#c0c0c0');
+    rect(cx - 11, iy - 5, 4, 10, '#55556a'); rect(cx + 7, iy - 5, 4, 10, '#55556a');
   },
 };
 
@@ -407,12 +434,18 @@ const joust: ChallengeDef = {
       },
     };
   },
-  icon(cx, cy) {
-    line(cx, cy - 16, cx + 10, cy + 8, '#c8b48a', 2);
-    disc(cx, cy - 16, 2, '#c0c0c0');
-    disc(cx + 10, cy + 8, 5, '#ff2e88');
-    disc(cx - 10, cy + 8, 5, '#e0a874');
-    rect(cx - 14, cy + 6, 8, 2, '#111111');
+  demoHit: 1500,
+  icon(cx, cy, t) {
+    const px0 = cx + 2, py0 = cy - 17, L = 22, at = -0.7;
+    // swings from the right side over to the head on the left
+    const a = 0.9 + (at - 0.9) * (0.5 - 0.5 * Math.cos(Math.PI * (t / 1500)));
+    const hx = px0 + Math.sin(at) * L, hy = py0 + Math.cos(at) * L;
+    disc(hx, hy, 5, '#e0a874');
+    rect(hx - 4, hy - 2, 8, 2, '#111111');
+    const ex = px0 + Math.sin(a) * L, ey = py0 + Math.cos(a) * L;
+    line(px0, py0, ex, ey, '#c8b48a', 2);
+    disc(px0, py0, 2, '#c0c0c0');
+    disc(ex, ey, 4, '#ff2e88');
   },
 };
 
@@ -442,11 +475,12 @@ const grow: ChallengeDef = {
       },
     };
   },
-  icon(cx, cy) {
+  demoHit: 1400,
+  icon(cx, cy, t) {
+    const r = 15 * Math.pow(t / 1400, 1.2);
     dotCircle(cx, cy, 15, HOT, 0.12);
-    ring(cx, cy, 7, 9, CHROME);
     disc(cx, cy, 3, '#2b2b33');
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { px(cx + dx * 19, cy + dy * 19, YEL); px(cx + dx * 18, cy + dy * 18, YEL); }
+    if (r > 2) ring(cx, cy, r - 1, r + 1, CHROME);
   },
 };
 

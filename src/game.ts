@@ -1,4 +1,4 @@
-import { W, H, rect, text, textBlock, panel, disc, textWidth, wrap } from './gfx';
+import { W, H, ctx, rect, text, textBlock, panel, disc, dotCircle, textWidth, wrap } from './gfx';
 import { Scene, settings, setScene, vibrate } from './app';
 import { sfx } from './audio';
 import { fx } from './fx';
@@ -403,6 +403,25 @@ export class GameScene implements Scene {
     if (Math.random() < 0.3) fx.sparks(x0 + 8 + Math.random() * (w - 16), y0 + 10 + Math.random() * (h - 20), 1, '#ffffff');
   }
 
+  /** Looping demo of a perfect tap: move -> land on target -> freeze + tap ripple + "0MS!". */
+  private drawDemo(x: number, y: number, now: number) {
+    const hit = this.def.demoHit, hold = 900;
+    const lt = (now - this.t0) % (hit + hold);
+    const done = lt >= hit;
+    const k = done ? (lt - hit) / hold : 0;
+    rect(x, y, 44, 44, done && k < 0.15 ? '#ffffff' : '#0b0221');
+    rect(x + 1, y + 1, 42, 42, '#0b0221');
+    const cx = x + 22, cy = y + 22;
+    this.def.icon(cx, cy, Math.min(lt, hit));
+    if (done) {
+      const r = 4 + k * 18;
+      ctx.globalAlpha = 1 - k;
+      dotCircle(cx, cy, r, '#ffffff', 0.15);
+      ctx.globalAlpha = 1;
+      text('0MS!', cx, y + 35, { color: 'gold', align: 'center', outline: '#140a1c' });
+    }
+  }
+
   private bob(now: number, i: number) {
     return Math.floor(now / 420 + i) % 2;
   }
@@ -466,8 +485,7 @@ export class GameScene implements Scene {
         panel(8, py, W - 16, 86, '#140a24', '#9b5cff');
         text('NEXT EVENT', W / 2, py + 5, { color: '#8a7fa6', align: 'center' });
         text(this.def.name, W / 2, py + 16, { color: 'chrome', scale: 2, align: 'center', outline: '#140a1c' });
-        rect(16, py + 36, 44, 44, '#0b0221');
-        this.def.icon(38, py + 58);
+        this.drawDemo(16, py + 36, now);
         textBlock(this.def.tip, 68, py + 38, W - 84, { color: '#ffe600' }, 10);
         text(s.f.nick, W / 2, py + 94, { color: s.grad, scale: 2, align: 'center', outline: '#140a1c' });
         if (e > 450 && blink) text('TAP WHEN READY', W / 2, py + 114, { color: '#ffffff', align: 'center', outline: '#140a1c' });
