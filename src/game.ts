@@ -467,9 +467,8 @@ export class GameScene implements Scene {
           drawFighter(s.f, this.bob(now, i) ? (i === 0 ? 'flex' : 'flex2') : 'idle', cx, pt, 2);
         }
         // VS between the fighters, in the gap between their legs
-        const pulse = Math.floor(now / 240) % 2; // slower, softer than before
         const vy = pt - 38;
-        text('VS', W / 2, vy, { color: 'fire', scale: 4, align: 'center', outline: pulse ? '#b8a8c8' : '#140a1c', outlineW: 2 });
+        text('VS', W / 2, vy, { color: 'fire', scale: 4, align: 'center', outline: '#140a1c', outlineW: 2 });
         if (Math.random() < 0.3) fx.sparks(W / 2 + (Math.random() - 0.5) * 40, vy + 14, 2, Math.random() < 0.5 ? '#ffe600' : '#ff6a00');
         if (e > 500 && blink) text('TAP TO FIGHT!', W / 2, H - 22, { color: '#ffffff', scale: 2, align: 'center', outline: '#140a1c' });
         break;
