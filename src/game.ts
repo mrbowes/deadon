@@ -398,7 +398,7 @@ export class GameScene implements Scene {
     });
     text(l1, W / 2, y0 + 10, { color: 'chrome', scale: 2, align: 'center', outline: '#140a1c' });
     const sc2 = textWidth(l2, 3) <= w - 14 ? 3 : 2;
-    const glow = Math.floor(now / 160) % 2 ? '#ff2e88' : '#140a1c';
+    const glow = Math.floor(now / 450) % 2 ? '#4a0a22' : '#140a1c'; // subtle slow pulse
     text(l2, W / 2, y0 + 29 + (sc2 === 2 ? 3 : 0), { color: 'fire', scale: sc2, align: 'center', outline: glow, outlineW: 2 });
     if (Math.random() < 0.3) fx.sparks(x0 + 8 + Math.random() * (w - 16), y0 + 10 + Math.random() * (h - 20), 1, '#ffffff');
   }
