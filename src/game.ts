@@ -1,4 +1,4 @@
-import { W, H, rect, text, textBlock, panel, disc } from './gfx';
+import { W, H, rect, text, textBlock, panel, disc, textWidth, wrap } from './gfx';
 import { Scene, settings, setScene, vibrate } from './app';
 import { sfx } from './audio';
 import { fx } from './fx';
@@ -20,7 +20,8 @@ export interface MatchReport {
 export interface MatchOpts {
   opp?: Fighter;
   bestOf?: number;
-  banner?: string;
+  /** marquee lines: small top line, big bottom line */
+  banner?: [string, string];
   onEnd?: (r: MatchReport) => void;
 }
 
@@ -375,6 +376,33 @@ export class GameScene implements Scene {
     text(`RD ${this.round}`, W / 2, 11, { color: '#8a7fa6', align: 'center' });
   }
 
+  /** Casino-style marquee with chasing bulbs: "TONIGHT'S / MAIN EVENT" (or the tournament stage). */
+  private drawMarquee(now: number) {
+    const [l1, l2] = this.opts.banner ?? ["TONIGHT'S", 'MAIN EVENT'];
+    const x0 = 6, y0 = 6, w = W - 12, h = 58;
+    rect(x0, y0, w, h, '#140a1c');
+    rect(x0 + 2, y0 + 2, w - 4, h - 4, '#7a1a00');
+    rect(x0 + 4, y0 + 4, w - 8, h - 8, '#1a0628');
+    // bulbs around the frame, chasing
+    const step = 6;
+    const bulbs: [number, number][] = [];
+    for (let x = x0 + 3; x <= x0 + w - 4; x += step) { bulbs.push([x, y0 + 1]); }
+    for (let y = y0 + 1 + step; y <= y0 + h - 4; y += step) bulbs.push([x0 + w - 4, y]);
+    for (let x = x0 + w - 4 - step; x >= x0 + 3; x -= step) bulbs.push([x, y0 + h - 4]);
+    for (let y = y0 + h - 4 - step; y > y0 + 1; y -= step) bulbs.push([x0 + 3, y]);
+    const phase = Math.floor(now / 110);
+    bulbs.forEach(([bx, by], k) => {
+      const on = (k + phase) % 3 !== 0;
+      rect(bx - 1, by, 3, 3, on ? '#fff6c0' : '#6a4a10');
+      if (on) rect(bx, by + 1, 1, 1, '#ffffff');
+    });
+    text(l1, W / 2, y0 + 10, { color: 'chrome', scale: 2, align: 'center', outline: '#140a1c' });
+    const sc2 = textWidth(l2, 3) <= w - 14 ? 3 : 2;
+    const glow = Math.floor(now / 160) % 2 ? '#ff2e88' : '#140a1c';
+    text(l2, W / 2, y0 + 29 + (sc2 === 2 ? 3 : 0), { color: 'fire', scale: sc2, align: 'center', outline: glow, outlineW: 2 });
+    if (Math.random() < 0.3) fx.sparks(x0 + 8 + Math.random() * (w - 16), y0 + 10 + Math.random() * (h - 20), 1, '#ffffff');
+  }
+
   private bob(now: number, i: number) {
     return Math.floor(now / 420 + i) % 2;
   }
@@ -384,23 +412,41 @@ export class GameScene implements Scene {
     const blink = Math.floor(now / 300) % 2 === 0;
     switch (this.phase) {
       case 'vs': {
-        drawArena(now, { spots: 0.12, dim: 0.3 });
-        rect(0, 14, W, 156, 'rgba(7,1,15,0.55)');
-        const [a, b] = this.slots;
-        text(this.opts.banner ?? "TONIGHT'S MAIN EVENT", W / 2, 22, { color: '#ffe600', align: 'center', outline: '#140a1c' });
-        text(a.f.nick, W / 2, 36, { color: 'ice', scale: 2, align: 'center', outline: '#140a1c' });
-        text(a.f.name, W / 2, 53, { color: '#8ad8ff', align: 'center', outline: '#140a1c' });
-        const vs = 1 + (Math.floor(now / 120) % 2);
-        text('VS', W / 2, 66, { color: 'fire', scale: 4, align: 'center', outline: '#140a1c', outlineW: vs });
-        text(b.f.nick, W / 2, 100, { color: 'neon', scale: 2, align: 'center', outline: '#140a1c' });
-        text(b.f.name, W / 2, 117, { color: '#ff8fcf', align: 'center', outline: '#140a1c' });
-        if (b.ai) textBlock(`"${b.ai.taunt}"`, W / 2, 130, 200, { color: '#ffffff', align: 'center', outline: '#140a1c' }, 9);
-        text(`FIRST TO ${this.firstTo} WINS`, W / 2, 156, { color: '#6dff3a', align: 'center', outline: '#140a1c' });
+        drawArena(now, { spots: 0.14, dim: 0.35 });
+        this.drawMarquee(now);
+        const ftw = `FIRST TO ${this.firstTo} WINS`;
+        rect(W / 2 - textWidth(ftw) / 2 - 6, 68, textWidth(ftw) + 12, 15, 'rgba(7,1,15,0.8)');
+        text(ftw, W / 2, 72, { color: '#6dff3a', align: 'center', outline: '#140a1c' });
         const pt = H - 56;
-        pedestal(W * 0.25, pt, 60, a.ped);
-        pedestal(W * 0.75, pt, 60, b.ped);
-        drawFighter(a.f, this.bob(now, 0) ? 'flex' : 'idle', W * 0.25, pt, 2);
-        drawFighter(b.f, this.bob(now, 1) ? 'flex2' : 'idle', W * 0.75, pt, 2);
+        const headTop = pt - 122;
+        const xs = [W * 0.25, W * 0.75];
+        for (let i = 0; i < 2; i++) {
+          const s = this.slots[i];
+          const cx = xs[i];
+          // stack (bottom-anchored just above the fighter): tag, nickname, full name, taunt
+          const tag = this.mode === 'duo' ? (i === 0 ? 'PLAYER ONE' : 'PLAYER TWO') : s.tag;
+          const big = textWidth(s.f.nick, 2) <= 102;
+          const nameLines = textWidth(s.f.name) <= 102 ? [s.f.name] : s.f.name.split(' ');
+          const taunt = s.ai ? wrap(`"${s.ai.taunt}"`, 100) : [];
+          const hgt = 11 + (big ? 17 : 10) + nameLines.length * 9 + (taunt.length ? 5 + taunt.length * 9 : 0);
+          let y = Math.max(88, headTop - 8 - hgt);
+          rect(cx - 53, y - 4, 106, hgt + 6, 'rgba(7,1,15,0.72)');
+          rect(cx - 53, y - 4, 106, 1, s.color);
+          text(tag, cx, y, { color: s.color, align: 'center', outline: '#140a1c' });
+          y += 11;
+          text(s.f.nick, cx, y, { color: s.grad, scale: big ? 2 : 1, align: 'center', outline: '#140a1c' });
+          y += big ? 17 : 10;
+          for (const l of nameLines) { text(l, cx, y, { color: i === 0 ? '#8ad8ff' : '#ff8fcf', align: 'center', outline: '#140a1c' }); y += 9; }
+          y += 5;
+          for (const l of taunt) { text(l, cx, y, { color: '#ffffff', align: 'center', outline: '#140a1c' }); y += 9; }
+          pedestal(cx, pt, 60, s.ped);
+          drawFighter(s.f, this.bob(now, i) ? (i === 0 ? 'flex' : 'flex2') : 'idle', cx, pt, 2);
+        }
+        // VS between the fighters, in the gap between their legs
+        const pulse = Math.floor(now / 120) % 2;
+        const vy = pt - 38;
+        text('VS', W / 2, vy, { color: 'fire', scale: 4, align: 'center', outline: pulse ? '#ffffff' : '#140a1c', outlineW: 2 });
+        if (Math.random() < 0.3) fx.sparks(W / 2 + (Math.random() - 0.5) * 40, vy + 14, 2, Math.random() < 0.5 ? '#ffe600' : '#ff6a00');
         if (e > 500 && blink) text('TAP TO FIGHT!', W / 2, H - 22, { color: '#ffffff', scale: 2, align: 'center', outline: '#140a1c' });
         break;
       }

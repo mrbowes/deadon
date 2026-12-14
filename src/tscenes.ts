@@ -25,7 +25,7 @@ function startStage(run: Run) {
     setScene(new GameScene('solo', prof, {
       opp: f,
       bestOf: boss ? BOSS_BEST_OF : REG_BEST_OF,
-      banner: boss ? 'FINAL BOSS - FOR THE TITLE' : `TOURNAMENT - STAGE ${run.stage + 1} OF ${STAGES}`,
+      banner: boss ? ['FINAL BOSS', 'TITLE FIGHT'] : ['TOURNAMENT', `STAGE ${run.stage + 1} OF ${STAGES}`],
       onEnd: (rep) => afterMatch(run, rep),
     }));
   if (boss) setScene(new BossIntroScene(run, f, match));
