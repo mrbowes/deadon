@@ -439,18 +439,23 @@ export class GameScene implements Scene {
         const pt = H - 56;
         const headTop = pt - 122;
         const xs = [W * 0.25, W * 0.75];
-        for (let i = 0; i < 2; i++) {
-          const s = this.slots[i];
-          const cx = xs[i];
-          // stack (bottom-anchored just above the fighter): tag, nickname, full name, taunt
+        // lay out both info boxes first so they share the same top and height
+        const info = this.slots.map((s, i) => {
           const tag = this.mode === 'duo' ? (i === 0 ? 'PLAYER ONE' : 'PLAYER TWO') : s.tag;
           const big = textWidth(s.f.nick, 2) <= 102;
           const nameLines = textWidth(s.f.name) <= 102 ? [s.f.name] : s.f.name.split(' ');
           const taunt = s.ai ? wrap(`"${s.ai.taunt}"`, 100) : [];
           const hgt = 11 + (big ? 17 : 10) + nameLines.length * 9 + (taunt.length ? 5 + taunt.length * 9 : 0);
-          let y = Math.max(88, headTop - 8 - hgt);
-          rect(cx - 53, y - 4, 106, hgt + 6, 'rgba(7,1,15,0.72)');
-          rect(cx - 53, y - 4, 106, 1, s.color);
+          return { tag, big, nameLines, taunt, hgt };
+        });
+        const boxH = Math.max(info[0].hgt, info[1].hgt);
+        const boxTop = Math.max(88, headTop - 8 - boxH);
+        for (let i = 0; i < 2; i++) {
+          const s = this.slots[i];
+          const cx = xs[i];
+          const { tag, big, nameLines, taunt } = info[i];
+          let y = boxTop;
+          rect(cx - 53, y - 4, 106, boxH + 6, 'rgba(7,1,15,0.72)');
           text(tag, cx, y, { color: s.color, align: 'center', outline: '#140a1c' });
           y += 11;
           text(s.f.nick, cx, y, { color: s.grad, scale: big ? 2 : 1, align: 'center', outline: '#140a1c' });
