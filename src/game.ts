@@ -373,7 +373,8 @@ export class GameScene implements Scene {
         disc(x, 14, 2, k < s.wins ? '#ffe600' : '#3b2a66');
       }
     }
-    text(`RD ${this.round}`, W / 2, 11, { color: '#8a7fa6', align: 'center' });
+    // the ready screen already shows a big "ROUND n" title
+    if (this.phase !== 'ready') text(`RD ${this.round}`, W / 2, 11, { color: '#8a7fa6', align: 'center' });
   }
 
   /** Casino-style marquee with chasing bulbs: "TONIGHT'S / MAIN EVENT" (or the tournament stage). */
